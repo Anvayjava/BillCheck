@@ -1,0 +1,95 @@
+/* Always the bright theme, regardless of OS/browser dark-mode preference —
+   this app has one vibrant look, not a light/dark switch. Which vibrant
+   look is picked by the `data-theme` attribute (see ThemeSwitcher/Settings),
+   stamped on <html> and persisted to localStorage — default is blush-pink. */
+:root,
+:root[data-theme="blush-pink"] {
+  --primary: #ec4899;
+  --primary-dark: #be185d;
+  --primary-mid: #f472b6;
+  --primary-rgb: 236, 72, 153;
+  --bg: #fdf2f8;
+  --hero-bg: #fce7f3;
+  --border: #fbcfe8;
+
+  --surface: #ffffff;
+  --text: #18181b;
+  --text-muted: #71717a;
+
+  --shadow-card: 0 1px 2px rgba(24, 24, 27, 0.06), 0 10px 24px -10px rgba(var(--primary-rgb), 0.35);
+  --shadow-card-hover: 0 2px 4px rgba(24, 24, 27, 0.08), 0 20px 36px -12px rgba(var(--primary-rgb), 0.48);
+
+  --font-display: "Plus Jakarta Sans", -apple-system, sans-serif;
+  --font-body: "Plus Jakarta Sans", -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  color-scheme: light;
+  color: var(--text);
+  background: var(--bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-theme="sky-blue"] {
+  --primary: #3b82f6;
+  --primary-dark: #1d4ed8;
+  --primary-mid: #60a5fa;
+  --primary-rgb: 59, 130, 246;
+  --bg: #eff6ff;
+  --hero-bg: #dbeafe;
+  --border: #bfdbfe;
+}
+
+:root[data-theme="golden-yellow"] {
+  --primary: #d97706;
+  --primary-dark: #92400e;
+  --primary-mid: #fbbf24;
+  --primary-rgb: 217, 119, 6;
+  --bg: #fffbeb;
+  --hero-bg: #fef3c7;
+  --border: #fde68a;
+}
+
+:root[data-theme="peach-orange"] {
+  --primary: #f97316;
+  --primary-dark: #c2410c;
+  --primary-mid: #fb923c;
+  --primary-rgb: 249, 115, 22;
+  --bg: #fff7ed;
+  --hero-bg: #ffedd5;
+  --border: #fed7aa;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+  background: var(--bg);
+  min-height: 100svh;
+  transition: background 0.2s ease;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-display);
+  color: var(--text);
+  margin: 0;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+button, select, input {
+  font-family: inherit;
+}
