@@ -7,6 +7,7 @@ from app.api.ballot import router as ballot_router
 from app.api.bills import router as bills_router
 from app.api.districts import router as districts_router
 from app.api.facilities import router as facilities_router
+from app.api.follow_money import router as follow_money_router
 from app.api.races import router as races_router
 from app.api.user_profiles import router as profiles_router
 from app.core.config import get_settings
@@ -35,6 +36,7 @@ app.include_router(districts_router)
 app.include_router(facilities_router)
 app.include_router(ballot_router)
 app.include_router(races_router)
+app.include_router(follow_money_router)
 
 
 @app.get("/health")
