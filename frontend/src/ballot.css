@@ -2,6 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Syne/Newsreader are loaded via <link> in index.html. These custom
+   properties make them available by the same var() names Candid's
+   ImpactSimulator.tsx already references, without needing next/font/google
+   (which doesn't exist outside Next.js). Defined at :root, not scoped to
+   .ballot-scope, since ImpactSimulator mounts outside that scope. */
+:root {
+  --font-syne: "Syne", sans-serif;
+  --font-newsreader: "Newsreader", Georgia, serif;
+}
+
 /* Scoped to .ballot-scope so Tailwind's base reset doesn't affect the
    rest of billcheck's plain-CSS pages. Values are Candid's "Paper &
    Pastels" system, ported as HSL for Tailwind's opacity utilities. */
