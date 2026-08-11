@@ -1,6 +1,6 @@
 from collections.abc import Generator
 
-from sqlalchemy import event
+from sqlalchemy import event, inspect
 from sqlmodel import Session, SQLModel, create_engine
 
 from app.core.config import get_settings
@@ -61,12 +61,15 @@ def _migrate_legacy_userprofile_table(engine_=engine) -> None:
     new ORM shape — so if the legacy marker column is present, drop and
     let create_all recreate it fresh. Runs once; a no-op on every
     subsequent startup, and a no-op on a brand-new database that has no
-    userprofile table yet."""
-    if not str(engine_.url).startswith("sqlite"):
+    userprofile table yet. Uses SQLAlchemy's dialect-agnostic inspector
+    (not sqlite's PRAGMA) so this also runs correctly against the real
+    Postgres/Supabase database, not just local SQLite."""
+    inspector = inspect(engine_)
+    if "userprofile" not in inspector.get_table_names():
         return
-    with engine_.connect() as conn:
-        columns = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(userprofile)")}
-        if _LEGACY_USERPROFILE_MARKER_COLUMN in columns:
+    columns = {col["name"] for col in inspector.get_columns("userprofile")}
+    if _LEGACY_USERPROFILE_MARKER_COLUMN in columns:
+        with engine_.connect() as conn:
             conn.exec_driver_sql("DROP TABLE userprofile")
             conn.commit()
 
