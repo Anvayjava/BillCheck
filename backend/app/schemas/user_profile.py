@@ -10,34 +10,32 @@ from sqlmodel import Field, SQLModel
 ZIP_CODE_RE = re.compile(r"^\d{5}$")
 
 
-class FilingStatus(str, Enum):
-    single = "single"
-    married_filing_jointly = "married_filing_jointly"
-    married_filing_separately = "married_filing_separately"
-    head_of_household = "head_of_household"
+class HousingStatus(str, Enum):
+    renter = "renter"
+    owner = "owner"
+    other = "other"
 
 
-class IncomeRange(str, Enum):
-    under_25k = "under_25k"
-    from_25k_to_50k = "25k_to_50k"
-    from_50k_to_75k = "50k_to_75k"
-    from_75k_to_100k = "75k_to_100k"
-    from_100k_to_150k = "100k_to_150k"
-    from_150k_to_250k = "150k_to_250k"
-    over_250k = "over_250k"
+class CommuteMethod(str, Enum):
+    drive = "drive"
+    transit = "transit"
+    bike_walk = "bike_walk"
+    wfh = "wfh"
 
 
-class StudentStatus(str, Enum):
-    not_a_student = "not_a_student"
-    part_time_student = "part_time_student"
-    full_time_student = "full_time_student"
+class AgeBracket(str, Enum):
+    under_25 = "under_25"
+    age_25_34 = "25_34"
+    age_35_49 = "35_49"
+    age_50_64 = "50_64"
+    age_65_plus = "65_plus"
 
 
-class LoanStatus(str, Enum):
-    no_loans = "no_loans"
-    federal_loans = "federal_loans"
-    private_loans = "private_loans"
-    federal_and_private_loans = "federal_and_private_loans"
+class HouseholdIncomeBracket(str, Enum):
+    under_50k = "under_50k"
+    from_50k_to_100k = "50_100k"
+    from_100k_to_200k = "100_200k"
+    over_200k = "over_200k"
 
 
 def _new_profile_id() -> str:
@@ -51,11 +49,18 @@ class UserProfile(SQLModel, table=True):
 
     id: str = Field(default_factory=_new_profile_id, primary_key=True)
     zip_code: str = Field(index=True)
-    income_range: str
-    filing_status: str
-    student_status: str
-    loan_status: str
+    housing_status: str
+    commute_method: str
+    has_children: bool
+    age_bracket: str
+    household_income_bracket: str
     topic_interests_json: str = "[]"
+    # Free-text, optional — asked first, before ZIP, as "tell us about
+    # yourself." Fed to the impact estimator as extra context for relevance
+    # and tone only; it's never a source of facts the model can cite (the
+    # grounding rules in impact_estimator.py still require every claim to
+    # come from the bill's actual text, not from what someone wrote here).
+    about_me: str | None = Field(default=None)
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
@@ -64,11 +69,13 @@ class UserProfileWrite(SQLModel):
     """Shared input schema for create and update."""
 
     zip_code: str
-    income_range: IncomeRange
-    filing_status: FilingStatus
-    student_status: StudentStatus
-    loan_status: LoanStatus
+    housing_status: HousingStatus
+    commute_method: CommuteMethod
+    has_children: bool
+    age_bracket: AgeBracket
+    household_income_bracket: HouseholdIncomeBracket
     topic_interests: list[str] = []
+    about_me: str = ""
 
     @field_validator("zip_code")
     @classmethod
@@ -81,11 +88,13 @@ class UserProfileWrite(SQLModel):
 class UserProfileRead(SQLModel):
     id: str
     zip_code: str
-    income_range: str
-    filing_status: str
-    student_status: str
-    loan_status: str
+    housing_status: str
+    commute_method: str
+    has_children: bool
+    age_bracket: str
+    household_income_bracket: str
     topic_interests: list[str]
+    about_me: str
     created_at: datetime
     updated_at: datetime
 
@@ -94,11 +103,13 @@ def to_read(profile: UserProfile) -> UserProfileRead:
     return UserProfileRead(
         id=profile.id,
         zip_code=profile.zip_code,
-        income_range=profile.income_range,
-        filing_status=profile.filing_status,
-        student_status=profile.student_status,
-        loan_status=profile.loan_status,
+        housing_status=profile.housing_status,
+        commute_method=profile.commute_method,
+        has_children=profile.has_children,
+        age_bracket=profile.age_bracket,
+        household_income_bracket=profile.household_income_bracket,
         topic_interests=json.loads(profile.topic_interests_json),
+        about_me=profile.about_me or "",
         created_at=profile.created_at,
         updated_at=profile.updated_at,
     )
