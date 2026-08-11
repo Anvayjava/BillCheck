@@ -1,0 +1,40 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Scoped to .ballot-scope so Tailwind's base reset doesn't affect the
+   rest of billcheck's plain-CSS pages. Values are Candid's "Paper &
+   Pastels" system, ported as HSL for Tailwind's opacity utilities. */
+.ballot-scope {
+  --ballot-background: 48 33% 97%;
+  --ballot-foreground: 240 10% 20%;
+  --ballot-border: 40 20% 88%;
+  --ballot-card: 0 0% 100%;
+  --ballot-card-foreground: 240 10% 20%;
+  --ballot-primary: 245 58% 51%;
+  --ballot-primary-foreground: 0 0% 100%;
+  --ballot-secondary: 40 30% 94%;
+  --ballot-secondary-foreground: 240 10% 20%;
+  --ballot-muted-foreground: 240 5% 45%;
+  --ballot-accent: 40 30% 92%;
+  --ballot-accent-foreground: 240 10% 20%;
+  --ballot-destructive: 0 65% 55%;
+  --ballot-destructive-foreground: 0 0% 100%;
+  --ballot-input: 40 20% 88%;
+  --ballot-ring: 245 58% 51%;
+
+  font-family: "Newsreader", Georgia, serif;
+}
+
+.ballot-scope h1, .ballot-scope h2, .ballot-scope h3 {
+  font-family: "Syne", var(--font-display), sans-serif;
+}
+
+.ballot-category-housing { --category-color: #8b7fd6; }
+.ballot-category-education { --category-color: #e0a95c; }
+.ballot-category-transportation { --category-color: #5cb894; }
+.ballot-category-public_safety { --category-color: #d67f7f; }
+.ballot-category-environment { --category-color: #7fb894; }
+.ballot-category-healthcare { --category-color: #7fa8d6; }
+.ballot-category-economy { --category-color: #d6c25c; }
+.ballot-category-other { --category-color: #a8a8a8; }
