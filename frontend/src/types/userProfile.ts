@@ -1,59 +1,48 @@
-export type IncomeRange =
-  | "under_25k"
-  | "25k_to_50k"
-  | "50k_to_75k"
-  | "75k_to_100k"
-  | "100k_to_150k"
-  | "150k_to_250k"
-  | "over_250k";
+export type HousingStatus = "renter" | "owner" | "other";
 
-export type FilingStatus =
-  | "single"
-  | "married_filing_jointly"
-  | "married_filing_separately"
-  | "head_of_household";
+export type CommuteMethod = "drive" | "transit" | "bike_walk" | "wfh";
 
-export type StudentStatus = "not_a_student" | "part_time_student" | "full_time_student";
+export type AgeBracket = "under_25" | "25_34" | "35_49" | "50_64" | "65_plus";
 
-export type LoanStatus = "no_loans" | "federal_loans" | "private_loans" | "federal_and_private_loans";
+export type HouseholdIncomeBracket = "under_50k" | "50_100k" | "100_200k" | "over_200k";
 
-export const INCOME_RANGE_LABELS: Record<IncomeRange, string> = {
-  under_25k: "Under $25,000",
-  "25k_to_50k": "$25,000 – $50,000",
-  "50k_to_75k": "$50,000 – $75,000",
-  "75k_to_100k": "$75,000 – $100,000",
-  "100k_to_150k": "$100,000 – $150,000",
-  "150k_to_250k": "$150,000 – $250,000",
-  over_250k: "Over $250,000",
+export const HOUSING_STATUS_LABELS: Record<HousingStatus, string> = {
+  renter: "Renter",
+  owner: "Homeowner",
+  other: "Other",
 };
 
-export const FILING_STATUS_LABELS: Record<FilingStatus, string> = {
-  single: "Single",
-  married_filing_jointly: "Married filing jointly",
-  married_filing_separately: "Married filing separately",
-  head_of_household: "Head of household",
+export const COMMUTE_METHOD_LABELS: Record<CommuteMethod, string> = {
+  drive: "I drive",
+  transit: "I take public transit",
+  bike_walk: "I bike or walk",
+  wfh: "I work from home",
 };
 
-export const STUDENT_STATUS_LABELS: Record<StudentStatus, string> = {
-  not_a_student: "Not a student",
-  part_time_student: "Part-time student",
-  full_time_student: "Full-time student",
+export const AGE_BRACKET_LABELS: Record<AgeBracket, string> = {
+  under_25: "Under 25",
+  "25_34": "25–34",
+  "35_49": "35–49",
+  "50_64": "50–64",
+  "65_plus": "65+",
 };
 
-export const LOAN_STATUS_LABELS: Record<LoanStatus, string> = {
-  no_loans: "No student loans",
-  federal_loans: "Federal student loans",
-  private_loans: "Private student loans",
-  federal_and_private_loans: "Federal and private student loans",
+export const HOUSEHOLD_INCOME_BRACKET_LABELS: Record<HouseholdIncomeBracket, string> = {
+  under_50k: "Under $50,000",
+  "50_100k": "$50,000 – $100,000",
+  "100_200k": "$100,000 – $200,000",
+  over_200k: "Over $200,000",
 };
 
 export interface UserProfileWrite {
   zip_code: string;
-  income_range: IncomeRange;
-  filing_status: FilingStatus;
-  student_status: StudentStatus;
-  loan_status: LoanStatus;
+  housing_status: HousingStatus;
+  commute_method: CommuteMethod;
+  has_children: boolean;
+  age_bracket: AgeBracket;
+  household_income_bracket: HouseholdIncomeBracket;
   topic_interests: string[];
+  about_me: string;
 }
 
 export interface UserProfile extends UserProfileWrite {
