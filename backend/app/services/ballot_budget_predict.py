@@ -51,7 +51,12 @@ CATEGORY_KEYWORDS: dict[str, list[str]] = {
 DELTA_PCT_MIN = -8.0
 DELTA_PCT_MAX = 8.0
 
-INCOME_COEFFICIENTS = {"under_25k": 0.85, "25k_to_50k": 0.9, "50k_to_75k": 1.0, "75k_to_100k": 1.05, "100k_to_150k": 1.2, "150k_to_250k": 1.35, "over_250k": 1.45}
+INCOME_COEFFICIENTS = {
+    "under_50k": 0.85,
+    "50_100k": 1.0,
+    "100_200k": 1.2,
+    "over_200k": 1.45,
+}
 RENTER_OWNER_COEFFICIENTS = {
     "housing": {"renter": 1.6, "owner": 0.4, "other": 1.0},
     "education": {"renter": 0.9, "owner": 1.1, "other": 1.0},

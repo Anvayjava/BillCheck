@@ -21,3 +21,10 @@ def test_delta_pct_is_clamped_to_range():
     shifts = predict_budget_shifts("test-3", state="CA", measure_text="housing rent tenant affordable")
     for s in shifts:
         assert -8.0 <= s.delta_pct <= 8.0
+
+
+def test_income_coefficients_use_candid_bucket_keys():
+    from app.services.ballot_budget_predict import INCOME_COEFFICIENTS
+
+    assert set(INCOME_COEFFICIENTS.keys()) == {"under_50k", "50_100k", "100_200k", "over_200k"}
+    assert INCOME_COEFFICIENTS["under_50k"] < INCOME_COEFFICIENTS["over_200k"]
