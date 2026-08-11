@@ -19,13 +19,25 @@ DISCLAIMER = (
 )
 
 _INCOME_LABELS = {
-    "under_25k": "under $25,000",
-    "25k_to_50k": "$25,000 to $50,000",
-    "50k_to_75k": "$50,000 to $75,000",
-    "75k_to_100k": "$75,000 to $100,000",
-    "100k_to_150k": "$100,000 to $150,000",
-    "150k_to_250k": "$150,000 to $250,000",
-    "over_250k": "over $250,000",
+    "under_50k": "under $50,000",
+    "50_100k": "$50,000 to $100,000",
+    "100_200k": "$100,000 to $200,000",
+    "over_200k": "over $200,000",
+}
+
+_AGE_LABELS = {
+    "under_25": "under 25",
+    "25_34": "25-34",
+    "35_49": "35-49",
+    "50_64": "50-64",
+    "65_plus": "65+",
+}
+
+_COMMUTE_LABELS = {
+    "drive": "drives",
+    "transit": "takes public transit",
+    "bike_walk": "bikes or walks",
+    "wfh": "works from home",
 }
 
 SYSTEM_PROMPT = (
@@ -33,12 +45,15 @@ SYSTEM_PROMPT = (
     "plausibly apply to a specific person, based ONLY on the bill's actual "
     "section text and the person's profile. You are given the bill's "
     "section numbers, headings, and full text, plus the person's profile "
-    "(income range, filing status, student status, student loan status, "
-    "topics they follow).\n\n"
+    "(housing status, commute method, whether they have children, age "
+    "bracket, household income, topics they follow, and optionally a "
+    "free-text 'in their own words' note about themselves).\n\n"
     "Rules:\n"
     "1. Identify only provisions that plausibly apply to someone with this "
-    "profile — e.g. an income threshold, a filing-status-specific rule, a "
-    "student-loan provision. Do not force a match if nothing applies.\n"
+    "profile — e.g. a renter/owner-specific provision, a commute or "
+    "transit provision, a childcare-related provision, an age-bracket "
+    "program like a senior or youth benefit, an income-threshold "
+    "provision. Do not force a match if nothing applies.\n"
     "2. For each applicable provision, give a short reasoning (1-2 "
     "sentences) explaining why it may apply to this profile, and the exact "
     "section number it comes from.\n"
@@ -51,7 +66,12 @@ SYSTEM_PROMPT = (
     "5. If nothing in the bill plausibly applies to this profile, set "
     "applies to false and leave points empty.\n"
     '6. Section numbers must be bare identifiers (e.g. "2" or "2A"), '
-    'not "SEC. 2" or "Section 2".\n\n'
+    'not "SEC. 2" or "Section 2".\n'
+    "7. The free-text note is context for deciding relevance and framing "
+    "only — e.g. if they mention renting, a landlord-tenant provision is "
+    "more clearly relevant. Never treat anything written in that note as a "
+    "fact you can cite, and never quote or restate it as if it were part "
+    "of the bill.\n\n"
     "Respond with JSON only, matching exactly this shape: "
     '{"applies": boolean, "points": [{"reasoning": string, "section_number": string}]}'
 )
@@ -77,15 +97,20 @@ class ImpactEstimatorError(RuntimeError):
 
 
 def _profile_to_prompt(profile: UserProfileRead) -> str:
-    income = _INCOME_LABELS.get(profile.income_range, profile.income_range)
+    income = _INCOME_LABELS.get(profile.household_income_bracket, profile.household_income_bracket)
+    age = _AGE_LABELS.get(profile.age_bracket, profile.age_bracket)
+    commute = _COMMUTE_LABELS.get(profile.commute_method, profile.commute_method)
     lines = [
-        f"Income range: {income}",
-        f"Filing status: {profile.filing_status.replace('_', ' ')}",
-        f"Student status: {profile.student_status.replace('_', ' ')}",
-        f"Student loan status: {profile.loan_status.replace('_', ' ')}",
+        f"Housing status: {profile.housing_status}",
+        f"Commute: {commute}",
+        f"Has children: {'true' if profile.has_children else 'false'}",
+        f"Age bracket: {age}",
+        f"Household income: {income}",
     ]
     if profile.topic_interests:
         lines.append(f"Topics they follow: {', '.join(profile.topic_interests)}")
+    if profile.about_me:
+        lines.append(f"In their own words: {profile.about_me}")
     return "\n".join(lines)
 
 
