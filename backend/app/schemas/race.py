@@ -32,3 +32,12 @@ class Race(BaseModel):
     division_id: str = ""
     district: str = ""
     candidates: list[Candidate]
+
+
+class Legislator(Candidate):
+    """A currently-serving legislator — same fields as Candidate plus which
+    chamber/district they hold, for grouping into Senators vs. Representative
+    on the Representatives page."""
+
+    chamber: str
+    district: int | None = None
