@@ -1,0 +1,164 @@
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlmodel import Session, select
+
+from app.core.config import Settings, get_settings
+from app.core.database import get_session
+from app.schemas.ballot_explain import Citation, ExplainRequest, ExplainResponse
+from app.schemas.ballot_measure import CATEGORY_IMPACT, TOPICS, BallotMeasure, Measure, Topic
+from app.schemas.user_profile import UserProfile
+from app.services.ballot_budget_predict import personalize_shift, predict_budget_shifts
+from app.services.ballot_cache import get_cache, set_cache
+from app.services.ballot_rag_generate import generate_explanation
+from app.services.ballot_rag_rerank import rerank_chunks
+from app.services.ballot_rag_retrieve import retrieve_chunks
+from app.services.district_lookup import ZipCentroidNotFoundError, get_district_for_zip
+
+router = APIRouter(prefix="/api/ballot", tags=["ballot"])
+
+# Fallback measures — returned only when the BallotMeasure table has no
+# rows ingested yet for the resolved state/topic. Once OpenStates
+# ingestion has run, this branch is never reached.
+SAMPLE_MEASURES = [
+    Measure(
+        measure_id="hr-housing-2025",
+        title="Affordable Housing Expansion Act",
+        summary="Requires cities to zone at least 15% of new residential developments as affordable units, with rent stabilization protections for current tenants during construction periods.",
+        category="housing",
+        personal_annual_usd=CATEGORY_IMPACT["housing"],
+    ),
+    Measure(
+        measure_id="hr-edu-2025",
+        title="K-12 Education Funding Reform",
+        summary="Redistributes state education funding to reduce per-pupil spending disparities between wealthy and lower-income districts.",
+        category="education",
+        personal_annual_usd=CATEGORY_IMPACT["education"],
+    ),
+    Measure(
+        measure_id="hr-transit-2025",
+        title="Regional Transit Modernization Act",
+        summary="Allocates funds for expanded bus rapid transit corridors and electrification of the public bus fleet.",
+        category="transportation",
+        personal_annual_usd=CATEGORY_IMPACT["transportation"],
+    ),
+]
+
+
+@router.get("/topics", response_model=list[Topic])
+async def list_topics() -> list[Topic]:
+    return TOPICS
+
+
+@router.get("/measures", response_model=list[Measure])
+async def list_measures(
+    zip: str = Query(default="94601"),
+    topic: str | None = Query(default=None),
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> list[Measure]:
+    try:
+        district = await get_district_for_zip(zip, session, settings)
+        state = district.state_abbr
+    except ZipCentroidNotFoundError:
+        state = "CA"
+
+    stmt = select(BallotMeasure).where(BallotMeasure.state == state)
+    if topic:
+        stmt = stmt.where(BallotMeasure.category == topic)
+    rows = session.exec(stmt.limit(50)).all()
+
+    if not rows:
+        if topic:
+            return [m for m in SAMPLE_MEASURES if m.category == topic]
+        return SAMPLE_MEASURES
+
+    return [
+        Measure(
+            measure_id=row.id,
+            title=row.title,
+            summary=row.summary,
+            category=row.category,
+            personal_annual_usd=CATEGORY_IMPACT.get(row.category, 0.0),
+        )
+        for row in rows
+    ]
+
+
+@router.post("/explain", response_model=ExplainResponse)
+async def explain_measure(
+    req: ExplainRequest,
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> ExplainResponse:
+    profile = session.get(UserProfile, req.profile_id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail=f"No profile found with id {req.profile_id!r}")
+
+    row = session.get(BallotMeasure, req.measure_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"No ballot measure found with id {req.measure_id!r}")
+
+    cache_key = f"ballot-explain:{req.measure_id}:{profile.id}:{req.voter_context.housing_status}"
+    cached = get_cache(cache_key)
+    if cached:
+        return ExplainResponse.model_validate_json(cached)
+
+    chunks = retrieve_chunks(row.full_text, row.state, settings)
+    ranked_chunks = await rerank_chunks(chunks, req.voter_context, row.title, settings)
+    if not ranked_chunks:
+        ranked_chunks = [
+            {"chunk_id": "measure-text", "chunk_text": row.full_text[:2000], "source_url": row.source_url, "relevance_score": 1.0}
+        ]
+
+    city_shifts = predict_budget_shifts(req.measure_id, state=row.state, measure_text=row.full_text)
+    budget_shifts = [
+        s.model_copy(
+            update={
+                "personal_annual_usd": personalize_shift(
+                    s.delta_pct,
+                    (s.delta_usd / (s.delta_pct / 100)) if s.delta_pct else 0.0,
+                    s.category,
+                    req.voter_context.housing_status,
+                    profile.income_range,
+                )
+            }
+        )
+        for s in city_shifts
+    ]
+
+    try:
+        generated = await generate_explanation(row.title, ranked_chunks, req.voter_context, budget_shifts, settings)
+    except Exception:
+        generated = {
+            "plain_english_summary": "We couldn't generate an AI explanation right now. The information below is sourced directly from official documents.",
+            "personal_impact_statement": "Impact estimate temporarily unavailable.",
+            "citations": [],
+        }
+
+    citations = [
+        Citation(
+            chunk_id=c["chunk_id"],
+            chunk_text=c["chunk_text"][:500],
+            source_url=c.get("source_url", ""),
+            plain_translation=next(
+                (g["plain_translation"] for g in generated.get("citations", []) if g["chunk_id"] == c["chunk_id"]),
+                "See source for details.",
+            ),
+            relevance_score=float(c.get("relevance_score") or c.get("score") or 0.5),
+        )
+        for c in ranked_chunks
+    ]
+
+    confidence = sum(c.relevance_score for c in citations) / max(len(citations), 1)
+
+    response = ExplainResponse(
+        measure_id=req.measure_id,
+        measure_title=row.title,
+        plain_english_summary=generated.get("plain_english_summary", ""),
+        personal_impact_statement=generated.get("personal_impact_statement", ""),
+        citations=citations,
+        budget_shifts=budget_shifts,
+        confidence_score=confidence,
+    )
+
+    set_cache(cache_key, response.model_dump_json(), ttl=3600)
+    return response
