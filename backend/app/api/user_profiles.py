@@ -17,11 +17,13 @@ def create_profile(
 ) -> UserProfileRead:
     profile = UserProfile(
         zip_code=payload.zip_code,
-        income_range=payload.income_range.value,
-        filing_status=payload.filing_status.value,
-        student_status=payload.student_status.value,
-        loan_status=payload.loan_status.value,
+        housing_status=payload.housing_status.value,
+        commute_method=payload.commute_method.value,
+        has_children=payload.has_children,
+        age_bracket=payload.age_bracket.value,
+        household_income_bracket=payload.household_income_bracket.value,
         topic_interests_json=json.dumps(payload.topic_interests),
+        about_me=payload.about_me or None,
     )
     session.add(profile)
     session.commit()
@@ -48,11 +50,13 @@ def update_profile(
         raise HTTPException(status_code=404, detail=f"Profile {profile_id!r} not found")
 
     profile.zip_code = payload.zip_code
-    profile.income_range = payload.income_range.value
-    profile.filing_status = payload.filing_status.value
-    profile.student_status = payload.student_status.value
-    profile.loan_status = payload.loan_status.value
+    profile.housing_status = payload.housing_status.value
+    profile.commute_method = payload.commute_method.value
+    profile.has_children = payload.has_children
+    profile.age_bracket = payload.age_bracket.value
+    profile.household_income_bracket = payload.household_income_bracket.value
     profile.topic_interests_json = json.dumps(payload.topic_interests)
+    profile.about_me = payload.about_me or None
     profile.updated_at = datetime.now(UTC)
 
     session.add(profile)

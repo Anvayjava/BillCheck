@@ -118,7 +118,7 @@ async def explain_measure(
                     (s.delta_usd / (s.delta_pct / 100)) if s.delta_pct else 0.0,
                     s.category,
                     req.voter_context.housing_status,
-                    profile.income_range,
+                    profile.household_income_bracket,
                 )
             }
         )
