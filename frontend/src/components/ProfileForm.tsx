@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { BILLS_PAGE_SIZE, fetchBills, fetchTopics } from "../api/bills";
 import { fetchDistrict } from "../api/district";
 import { ApiError } from "../api/http";
@@ -13,30 +13,39 @@ import {
 import type { Bill } from "../types/bill";
 import type { DistrictResult } from "../types/district";
 import {
-  FILING_STATUS_LABELS,
-  INCOME_RANGE_LABELS,
-  LOAN_STATUS_LABELS,
-  STUDENT_STATUS_LABELS,
-  type FilingStatus,
-  type IncomeRange,
-  type LoanStatus,
-  type StudentStatus,
+  AGE_BRACKET_LABELS,
+  COMMUTE_METHOD_LABELS,
+  HOUSEHOLD_INCOME_BRACKET_LABELS,
+  HOUSING_STATUS_LABELS,
+  type AgeBracket,
+  type CommuteMethod,
+  type HousingStatus,
+  type HouseholdIncomeBracket,
   type UserProfileWrite,
 } from "../types/userProfile";
 import { billCallNumber } from "../utils/billLabel";
 import { hueForTopic } from "../utils/tagHue";
+import { BillSummaryPanel } from "./BillSummaryPanel";
 import { HouseholdImpactPanel } from "./HouseholdImpactPanel";
+
+// MapLibre GL (~1MB) is only needed if this profile cares about Health —
+// code-split so it's not pulled into every ballot page load.
+const FacilitiesMapView = lazy(() =>
+  import("./FacilitiesMapView").then((m) => ({ default: m.FacilitiesMapView })),
+);
 
 const EMPTY_FORM: UserProfileWrite = {
   zip_code: "",
-  income_range: "under_25k",
-  filing_status: "single",
-  student_status: "not_a_student",
-  loan_status: "no_loans",
+  housing_status: "renter",
+  commute_method: "transit",
+  has_children: false,
+  age_bracket: "25_34",
+  household_income_bracket: "under_50k",
   topic_interests: [],
+  about_me: "",
 };
 
-const STEPS = ["zip", "income", "filing", "student", "loans", "topics"] as const;
+const STEPS = ["about", "zip", "housing", "commute", "children", "age", "income", "topics"] as const;
 type StepKey = (typeof STEPS)[number];
 
 type LoadState = "loading" | "ready";
@@ -45,11 +54,7 @@ type SaveState = "idle" | "saving" | "error";
 type DistrictState = "idle" | "loading" | "ready" | "error";
 type BallotBillsState = "idle" | "loading" | "ready" | "error";
 
-interface ProfileFormProps {
-  onViewDelegation?: (stateAbbr: string, district: number) => void;
-}
-
-export function ProfileForm({ onViewDelegation }: ProfileFormProps) {
+export function ProfileForm() {
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [mode, setMode] = useState<Mode>("wizard");
   const [stepIndex, setStepIndex] = useState(0);
@@ -63,6 +68,19 @@ export function ProfileForm({ onViewDelegation }: ProfileFormProps) {
   const [districtError, setDistrictError] = useState<string | null>(null);
   const [ballotBills, setBallotBills] = useState<Bill[]>([]);
   const [ballotBillsState, setBallotBillsState] = useState<BallotBillsState>("idle");
+  const [votedBillIds, setVotedBillIds] = useState<Set<string>>(new Set());
+
+  function toggleVote(billId: string) {
+    setVotedBillIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(billId)) {
+        next.delete(billId);
+      } else {
+        next.add(billId);
+      }
+      return next;
+    });
+  }
 
   useEffect(() => {
     if (mode !== "review" || districtState !== "ready" || !district) return;
@@ -118,11 +136,13 @@ export function ProfileForm({ onViewDelegation }: ProfileFormProps) {
           setProfileId(profile.id);
           setForm({
             zip_code: profile.zip_code,
-            income_range: profile.income_range,
-            filing_status: profile.filing_status,
-            student_status: profile.student_status,
-            loan_status: profile.loan_status,
+            housing_status: profile.housing_status,
+            commute_method: profile.commute_method,
+            has_children: profile.has_children,
+            age_bracket: profile.age_bracket,
+            household_income_bracket: profile.household_income_bracket,
             topic_interests: profile.topic_interests,
+            about_me: profile.about_me,
           });
           setMode("review");
           void resolveDistrict(profile.zip_code);
@@ -205,25 +225,35 @@ export function ProfileForm({ onViewDelegation }: ProfileFormProps) {
             </div>
 
             <dl className="profile-review__list">
+              {form.about_me && (
+                <div className="profile-review__row profile-review__row--stacked">
+                  <dt>About you</dt>
+                  <dd>{form.about_me}</dd>
+                </div>
+              )}
               <div className="profile-review__row">
                 <dt>ZIP code</dt>
                 <dd>{form.zip_code}</dd>
               </div>
               <div className="profile-review__row">
-                <dt>Income range</dt>
-                <dd>{INCOME_RANGE_LABELS[form.income_range]}</dd>
+                <dt>Housing</dt>
+                <dd>{HOUSING_STATUS_LABELS[form.housing_status]}</dd>
               </div>
               <div className="profile-review__row">
-                <dt>Filing status</dt>
-                <dd>{FILING_STATUS_LABELS[form.filing_status]}</dd>
+                <dt>Commute</dt>
+                <dd>{COMMUTE_METHOD_LABELS[form.commute_method]}</dd>
               </div>
               <div className="profile-review__row">
-                <dt>Student status</dt>
-                <dd>{STUDENT_STATUS_LABELS[form.student_status]}</dd>
+                <dt>Children</dt>
+                <dd>{form.has_children ? "Yes" : "No"}</dd>
               </div>
               <div className="profile-review__row">
-                <dt>Student loans</dt>
-                <dd>{LOAN_STATUS_LABELS[form.loan_status]}</dd>
+                <dt>Age</dt>
+                <dd>{AGE_BRACKET_LABELS[form.age_bracket]}</dd>
+              </div>
+              <div className="profile-review__row">
+                <dt>Household income</dt>
+                <dd>{HOUSEHOLD_INCOME_BRACKET_LABELS[form.household_income_bracket]}</dd>
               </div>
               <div className="profile-review__row">
                 <dt>Topics you care about</dt>
@@ -254,29 +284,28 @@ export function ProfileForm({ onViewDelegation }: ProfileFormProps) {
               )}
 
               {districtState === "ready" && district && (
-                <>
-                  <p className="profile-aside__district-label">
-                    {district.state_name}
-                    {district.district_number === "00"
-                      ? " — at-large district"
-                      : ` — ${district.district_label}`}
-                  </p>
-                  {onViewDelegation && (
-                    <button
-                      type="button"
-                      className="bill-summary__toggle"
-                      onClick={() =>
-                        onViewDelegation(district.state_abbr, Number(district.district_number))
-                      }
-                    >
-                      View bills from my delegation
-                    </button>
-                  )}
-                </>
+                <p className="profile-aside__district-label">
+                  {district.state_name}
+                  {district.district_number === "00"
+                    ? " — at-large district"
+                    : ` — ${district.district_label}`}
+                </p>
               )}
             </div>
           </aside>
         </div>
+
+        {form.topic_interests.includes("Health") && (
+          <section className="health-map-section">
+            <h2 className="ballot-impact__title">Healthcare near you</h2>
+            <p className="ballot-impact__subtitle">
+              You said health care is something you care about — here's what's actually nearby.
+            </p>
+            <Suspense fallback={<div className="bill-browser__panel">Loading map…</div>}>
+              <FacilitiesMapView zipCode={form.zip_code} topics={["healthcare"]} />
+            </Suspense>
+          </section>
+        )}
 
         {districtState === "ready" && district && (
           <section className="ballot-impact">
@@ -308,20 +337,52 @@ export function ProfileForm({ onViewDelegation }: ProfileFormProps) {
 
             {ballotBillsState === "ready" && ballotBills.length > 0 && (
               <div className="ballot-impact__list">
-                {ballotBills.map((bill) => (
-                  <article key={bill.id} className="ballot-impact__item">
-                    <div className="ballot-impact__item-top">
-                      <span className="bill-card__call-number">{billCallNumber(bill)}</span>
-                      {bill.policy_area && (
-                        <span className={`tag tag-hue-${hueForTopic(bill.policy_area)}`}>
-                          {bill.policy_area}
-                        </span>
+                {ballotBills.map((bill) => {
+                  const voted = votedBillIds.has(bill.id);
+                  return (
+                    <article key={bill.id} className="ballot-impact__item">
+                      <div className="ballot-impact__item-top">
+                        <span className="bill-card__call-number">{billCallNumber(bill)}</span>
+                        {bill.policy_area && (
+                          <span className={`tag tag-hue-${hueForTopic(bill.policy_area)}`}>
+                            {bill.policy_area}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="ballot-impact__item-title">{bill.title}</h3>
+
+                      <button
+                        type="button"
+                        className={`ballot-impact__vote ${voted ? "ballot-impact__vote--active" : ""}`}
+                        onClick={() => toggleVote(bill.id)}
+                        aria-expanded={voted}
+                      >
+                        {voted ? "✓ Voted — hide details" : "Vote on this bill"}
+                      </button>
+
+                      {voted && (
+                        <div className="ballot-impact__item-detail">
+                          {bill.sponsor_name && (
+                            <p className="ballot-impact__item-sponsor">
+                              Sponsor: {bill.sponsor_name}
+                              {bill.sponsor_state ? ` · ${bill.sponsor_state}` : ""}
+                            </p>
+                          )}
+                          <BillSummaryPanel bill={bill} />
+                          <a
+                            className="bill-card__link"
+                            href={bill.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            View on congress.gov <span aria-hidden="true">→</span>
+                          </a>
+                          <HouseholdImpactPanel bill={bill} />
+                        </div>
                       )}
-                    </div>
-                    <h3 className="ballot-impact__item-title">{bill.title}</h3>
-                    <HouseholdImpactPanel bill={bill} />
-                  </article>
-                ))}
+                    </article>
+                  );
+                })}
               </div>
             )}
           </section>
@@ -344,6 +405,32 @@ export function ProfileForm({ onViewDelegation }: ProfileFormProps) {
         <p className="poll__step-count">
           Question {stepIndex + 1} of {STEPS.length}
         </p>
+
+        {step === "about" && (
+          <div className="poll__question-block">
+            <h2 className="poll__question">Tell us about yourself</h2>
+            <p className="poll__question-hint">
+              Share anything that helps us personalize your guide — your job, concerns, or goals.
+              Totally optional.
+            </p>
+            <textarea
+              className="poll__textarea"
+              placeholder="e.g. I'm a teacher in Irvine, concerned about school funding and traffic on my commute. I rent an apartment and want to know how local taxes will affect me..."
+              autoFocus
+              rows={5}
+              value={form.about_me}
+              onChange={(e) => setForm({ ...form, about_me: e.target.value })}
+            />
+            <div className="poll__nav poll__nav--split">
+              <button type="button" className="poll__skip" onClick={goNext}>
+                Skip for now →
+              </button>
+              <button type="button" className="bill-summary__toggle" onClick={goNext}>
+                Continue
+              </button>
+            </div>
+          </div>
+        )}
 
         {step === "zip" && (
           <div className="poll__question-block">
@@ -372,70 +459,92 @@ export function ProfileForm({ onViewDelegation }: ProfileFormProps) {
           </div>
         )}
 
+        {step === "housing" && (
+          <div className="poll__question-block">
+            <h2 className="poll__question">Do you rent or own your home?</h2>
+            <div className="poll__options">
+              {Object.entries(HOUSING_STATUS_LABELS).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`poll__option ${form.housing_status === value ? "poll__option--selected" : ""}`}
+                  onClick={() => selectSingleChoice("housing_status", value as HousingStatus)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {step === "commute" && (
+          <div className="poll__question-block">
+            <h2 className="poll__question">How do you usually get around?</h2>
+            <div className="poll__options">
+              {Object.entries(COMMUTE_METHOD_LABELS).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`poll__option ${form.commute_method === value ? "poll__option--selected" : ""}`}
+                  onClick={() => selectSingleChoice("commute_method", value as CommuteMethod)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {step === "children" && (
+          <div className="poll__question-block">
+            <h2 className="poll__question">Do you have children?</h2>
+            <div className="poll__options">
+              <button
+                type="button"
+                className={`poll__option ${form.has_children ? "poll__option--selected" : ""}`}
+                onClick={() => selectSingleChoice("has_children", true)}
+              >
+                Yes
+              </button>
+              <button
+                type="button"
+                className={`poll__option ${!form.has_children ? "poll__option--selected" : ""}`}
+                onClick={() => selectSingleChoice("has_children", false)}
+              >
+                No
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === "age" && (
+          <div className="poll__question-block">
+            <h2 className="poll__question">What's your age bracket?</h2>
+            <div className="poll__options">
+              {Object.entries(AGE_BRACKET_LABELS).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`poll__option ${form.age_bracket === value ? "poll__option--selected" : ""}`}
+                  onClick={() => selectSingleChoice("age_bracket", value as AgeBracket)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {step === "income" && (
           <div className="poll__question-block">
             <h2 className="poll__question">What's your household income range?</h2>
             <div className="poll__options">
-              {Object.entries(INCOME_RANGE_LABELS).map(([value, label]) => (
+              {Object.entries(HOUSEHOLD_INCOME_BRACKET_LABELS).map(([value, label]) => (
                 <button
                   key={value}
                   type="button"
-                  className={`poll__option ${form.income_range === value ? "poll__option--selected" : ""}`}
-                  onClick={() => selectSingleChoice("income_range", value as IncomeRange)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {step === "filing" && (
-          <div className="poll__question-block">
-            <h2 className="poll__question">What's your tax filing status?</h2>
-            <div className="poll__options">
-              {Object.entries(FILING_STATUS_LABELS).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={`poll__option ${form.filing_status === value ? "poll__option--selected" : ""}`}
-                  onClick={() => selectSingleChoice("filing_status", value as FilingStatus)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {step === "student" && (
-          <div className="poll__question-block">
-            <h2 className="poll__question">Are you currently a student?</h2>
-            <div className="poll__options">
-              {Object.entries(STUDENT_STATUS_LABELS).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={`poll__option ${form.student_status === value ? "poll__option--selected" : ""}`}
-                  onClick={() => selectSingleChoice("student_status", value as StudentStatus)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {step === "loans" && (
-          <div className="poll__question-block">
-            <h2 className="poll__question">Do you have student loans?</h2>
-            <div className="poll__options">
-              {Object.entries(LOAN_STATUS_LABELS).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={`poll__option ${form.loan_status === value ? "poll__option--selected" : ""}`}
-                  onClick={() => selectSingleChoice("loan_status", value as LoanStatus)}
+                  className={`poll__option ${form.household_income_bracket === value ? "poll__option--selected" : ""}`}
+                  onClick={() => selectSingleChoice("household_income_bracket", value as HouseholdIncomeBracket)}
                 >
                   {label}
                 </button>
