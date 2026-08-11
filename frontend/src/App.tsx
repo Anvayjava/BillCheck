@@ -1,8 +1,10 @@
 import { lazy, Suspense, useState } from "react";
 import "./App.css";
 import { LandingPage } from "./components/LandingPage";
+import { NavHeader, type CandidTab } from "./components/NavHeader";
 import { ProfileForm } from "./components/ProfileForm";
 import { RepresentativesPage } from "./components/RepresentativesPage";
+import { getStoredProfileId } from "./api/userProfile";
 
 // MapLibre GL (~1MB) is only needed on the Maps tab or the ballot page's
 // healthcare section — code-split so everyone else's initial load skips it.
@@ -17,40 +19,31 @@ const BallotMeasureDetail = lazy(() =>
   import("./components/BallotMeasureDetail").then((m) => ({ default: m.BallotMeasureDetail })),
 );
 
-type Tab = "landing" | "representatives" | "maps" | "profile" | "ballot";
+// framer-motion + recharts + swr are only needed on these three tabs —
+// code-split so everyone else's initial load skips them.
+const BudgetVisualizer = lazy(() =>
+  import("./components/BudgetVisualizer").then((m) => ({ default: m.BudgetVisualizer })),
+);
+const RacesPage = lazy(() => import("./components/RacesPage").then((m) => ({ default: m.RacesPage })));
+const ImpactSimulator = lazy(() =>
+  import("./components/ImpactSimulator").then((m) => ({ default: m.ImpactSimulator })),
+);
 
-const NAV_ITEMS: { tab: Tab; label: string }[] = [
-  { tab: "landing", label: "Home" },
-  { tab: "profile", label: "My ballot" },
-  { tab: "ballot", label: "Ballot Measures" },
-  { tab: "representatives", label: "Representatives" },
-  { tab: "maps", label: "Maps" },
-];
+type Tab = CandidTab;
 
 function App() {
   const [tab, setTab] = useState<Tab>("landing");
   const [selectedMeasureId, setSelectedMeasureId] = useState<string | null>(null);
+  const [hasStoredProfile] = useState<boolean>(() => getStoredProfileId() !== null);
 
   return (
     <div className="app">
-      <header className="site-header">
-        <button type="button" className="site-header__logo" onClick={() => setTab("landing")}>
-          billcheck<span className="site-header__logo-dot">.</span>
-        </button>
-
-        <nav className="site-header__nav" aria-label="Sections">
-          {NAV_ITEMS.map((item) => (
-            <button
-              key={item.tab}
-              type="button"
-              className={`site-header__link ${tab === item.tab ? "site-header__link--active" : ""}`}
-              onClick={() => setTab(item.tab)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
-      </header>
+      <NavHeader
+        activeTab={tab}
+        onNavigate={setTab}
+        zipCode={hasStoredProfile ? "•••••" : null}
+        onChangeProfile={() => setTab("profile")}
+      />
 
       <main>
         {tab === "landing" && <LandingPage onSetUpProfile={() => setTab("profile")} />}
@@ -68,6 +61,21 @@ function App() {
             ) : (
               <BallotMeasuresPage onSelectMeasure={setSelectedMeasureId} />
             )}
+          </Suspense>
+        )}
+        {tab === "spending" && (
+          <Suspense fallback={<div className="bill-browser__panel">Loading spending data…</div>}>
+            <BudgetVisualizer />
+          </Suspense>
+        )}
+        {tab === "races" && (
+          <Suspense fallback={<div className="bill-browser__panel">Loading races…</div>}>
+            <RacesPage onNeedProfile={() => setTab("profile")} />
+          </Suspense>
+        )}
+        {tab === "simulate" && (
+          <Suspense fallback={<div className="bill-browser__panel">Loading simulator…</div>}>
+            <ImpactSimulator />
           </Suspense>
         )}
       </main>
