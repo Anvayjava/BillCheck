@@ -41,6 +41,7 @@ export function NavHeader({ activeTab, onNavigate, zipCode, onChangeProfile }: N
   const navLinks: { tab: CandidTab; label: string }[] = [
     { tab: "landing", label: "Home" },
     { tab: hasProfile ? "ballot" : "profile", label: "Ballot" },
+    { tab: "representatives", label: "Representatives" },
     { tab: "maps", label: "Map" },
     { tab: "simulate", label: "Simulate" },
     { tab: "races", label: "Races" },

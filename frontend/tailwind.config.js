@@ -1,6 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: ["./src/components/BallotMeasure*.tsx", "./src/components/ui/**/*.tsx", "./src/ballot.css"],
+  content: ["./src/**/*.{ts,tsx}", "./src/ballot.css"],
   theme: {
     extend: {
       colors: {
