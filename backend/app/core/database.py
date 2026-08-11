@@ -34,6 +34,7 @@ if _is_sqlite:
 # backfilled on startup, in every environment, including production data.
 _ADDED_COLUMNS: list[tuple[str, str, str]] = [
     ("bill", "sponsor_district", "INTEGER"),
+    ("userprofile", "about_me", "TEXT"),
 ]
 
 
@@ -48,7 +49,30 @@ def _backfill_added_columns() -> None:
         conn.commit()
 
 
+_LEGACY_USERPROFILE_MARKER_COLUMN = "income_range"
+
+
+def _migrate_legacy_userprofile_table(engine_=engine) -> None:
+    """One-time migration: UserProfile's fields changed from
+    (income_range, filing_status, student_status, loan_status) to Candid's
+    field set (housing_status, commute_method, has_children, age_bracket,
+    household_income_bracket). The old columns are NOT NULL on an
+    already-created table, which would break every new insert under the
+    new ORM shape — so if the legacy marker column is present, drop and
+    let create_all recreate it fresh. Runs once; a no-op on every
+    subsequent startup, and a no-op on a brand-new database that has no
+    userprofile table yet."""
+    if not str(engine_.url).startswith("sqlite"):
+        return
+    with engine_.connect() as conn:
+        columns = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(userprofile)")}
+        if _LEGACY_USERPROFILE_MARKER_COLUMN in columns:
+            conn.exec_driver_sql("DROP TABLE userprofile")
+            conn.commit()
+
+
 def init_db() -> None:
+    _migrate_legacy_userprofile_table()
     SQLModel.metadata.create_all(engine)
     _backfill_added_columns()
 
