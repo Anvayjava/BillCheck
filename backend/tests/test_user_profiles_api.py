@@ -1,9 +1,10 @@
 VALID_PROFILE = {
     "zip_code": "94105",
-    "income_range": "50k_to_75k",
-    "filing_status": "single",
-    "student_status": "not_a_student",
-    "loan_status": "federal_loans",
+    "housing_status": "renter",
+    "commute_method": "transit",
+    "has_children": False,
+    "age_bracket": "25_34",
+    "household_income_bracket": "50_100k",
     "topic_interests": ["Health", "Environment"],
 }
 
@@ -15,10 +16,11 @@ def test_create_profile_returns_id_and_echoes_fields(client):
     body = response.json()
     assert body["id"]
     assert body["zip_code"] == "94105"
-    assert body["income_range"] == "50k_to_75k"
-    assert body["filing_status"] == "single"
-    assert body["student_status"] == "not_a_student"
-    assert body["loan_status"] == "federal_loans"
+    assert body["housing_status"] == "renter"
+    assert body["commute_method"] == "transit"
+    assert body["has_children"] is False
+    assert body["age_bracket"] == "25_34"
+    assert body["household_income_bracket"] == "50_100k"
     assert body["topic_interests"] == ["Health", "Environment"]
     assert body["created_at"]
     assert body["updated_at"]
@@ -29,8 +31,8 @@ def test_create_profile_rejects_invalid_zip_code(client):
     assert response.status_code == 422
 
 
-def test_create_profile_rejects_invalid_filing_status(client):
-    response = client.post("/api/profiles", json={**VALID_PROFILE, "filing_status": "not_a_real_status"})
+def test_create_profile_rejects_invalid_housing_status(client):
+    response = client.post("/api/profiles", json={**VALID_PROFILE, "housing_status": "not_a_real_status"})
     assert response.status_code == 422
 
 

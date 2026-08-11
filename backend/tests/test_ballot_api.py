@@ -62,10 +62,11 @@ def test_explain_returns_404_for_unknown_profile(client, session: Session):
 def test_explain_returns_404_for_unknown_measure(client, session: Session):
     profile = UserProfile(
         zip_code="94601",
-        income_range="50k_to_75k",
-        filing_status="single",
-        student_status="not_a_student",
-        loan_status="no_loans",
+        housing_status="renter",
+        commute_method="transit",
+        has_children=False,
+        age_bracket="25_34",
+        household_income_bracket="50_100k",
     )
     session.add(profile)
     session.commit()

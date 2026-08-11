@@ -73,10 +73,11 @@ def _seed_profile(session) -> UserProfile:
     profile = UserProfile(
         id="profile-1",
         zip_code="94105",
-        income_range="50k_to_75k",
-        filing_status="single",
-        student_status="not_a_student",
-        loan_status="federal_loans",
+        housing_status="renter",
+        commute_method="transit",
+        has_children=False,
+        age_bracket="25_34",
+        household_income_bracket="50_100k",
         topic_interests_json="[]",
     )
     session.add(profile)
