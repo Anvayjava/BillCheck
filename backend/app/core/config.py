@@ -18,10 +18,19 @@ class Settings(BaseSettings):
     groq_api_base_url: str = "https://api.groq.com/openai/v1"
     groq_model: str = "llama-3.3-70b-versatile"
 
+    # Pinecone — vector DB for ballot-measure RAG explain pipeline
+    pinecone_api_key: str | None = None
+    pinecone_host: str | None = None
+    pinecone_embedding_model: str = "all-MiniLM-L6-v2"
+
     census_geocoder_base_url: str = "https://geocoding.geo.census.gov/geocoder"
     census_gazetteer_zcta_url: str = (
         "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_zcta_national.zip"
     )
+
+    # OpenStreetMap's Overpass API — free, no key required. Used to find
+    # real nearby healthcare facilities for a ZIP's centroid.
+    overpass_api_base_url: str = "https://overpass-api.de/api/interpreter"
 
     database_url: str = "sqlite:///./legis.db"
 
