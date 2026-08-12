@@ -27,6 +27,7 @@ type Tab = CandidTab;
 function App() {
   const [tab, setTab] = useState<Tab>("landing");
   const [selectedMeasureId, setSelectedMeasureId] = useState<string | null>(null);
+  const [compareZip, setCompareZip] = useState<string | null>(null);
   const [hasStoredProfile] = useState<boolean>(() => getStoredProfileId() !== null);
 
   return (
@@ -60,7 +61,12 @@ function App() {
             {selectedMeasureId ? (
               <MeasurePage measureId={selectedMeasureId} onBack={() => setSelectedMeasureId(null)} />
             ) : (
-              <BallotPage onNeedProfile={() => setTab("profile")} onViewFull={(m) => setSelectedMeasureId(m.measureId)} />
+              <BallotPage
+                onNeedProfile={() => setTab("profile")}
+                onViewFull={(m) => setSelectedMeasureId(m.measureId)}
+                compareZip={compareZip}
+                onCompareZipChange={setCompareZip}
+              />
             )}
           </Suspense>
         )}

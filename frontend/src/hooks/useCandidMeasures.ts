@@ -1,7 +1,6 @@
 import useSWR from "swr";
 import { API_BASE_URL } from "../api/http";
 import type { Measure } from "../types/ballot";
-import type { UserProfile } from "../types/userProfile";
 
 const fetcher = (url: string) =>
   fetch(url).then((r) => {
@@ -9,9 +8,18 @@ const fetcher = (url: string) =>
     return r.json();
   });
 
-export function useCandidMeasures(profile: UserProfile | null, topic?: string) {
-  let url = profile ? `${API_BASE_URL}/api/ballot/measures?zip=${profile.zip_code}` : null;
+export interface UseCandidMeasuresOptions {
+  topic?: string;
+  housingStatus?: string;
+  incomeBracket?: string;
+}
+
+export function useCandidMeasures(zip: string | null, options: UseCandidMeasuresOptions = {}) {
+  const { topic, housingStatus, incomeBracket } = options;
+  let url = zip ? `${API_BASE_URL}/api/ballot/measures?zip=${zip}` : null;
   if (url && topic) url += `&topic=${encodeURIComponent(topic)}`;
+  if (url && housingStatus) url += `&housing_status=${encodeURIComponent(housingStatus)}`;
+  if (url && incomeBracket) url += `&household_income_bracket=${encodeURIComponent(incomeBracket)}`;
 
   const { data, error, isLoading } = useSWR<Measure[]>(url, fetcher, {
     shouldRetryOnError: false,

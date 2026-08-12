@@ -139,7 +139,7 @@ function ContactBar({ legislator }: { legislator: Legislator }) {
   );
 }
 
-function LegislatorCard({ legislator, delay }: { legislator: Legislator; delay: number }) {
+export function LegislatorCard({ legislator, delay }: { legislator: Legislator; delay: number }) {
   const [expanded, setExpanded] = useState(false);
   const color = PARTY_COLORS[legislator.party] ?? PARTY_COLORS.Unknown;
   const { labels: priorities } = getTopPriorities(legislator);

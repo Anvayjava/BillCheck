@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, ArrowUpRight } from "lucide-react";
+import { X, ArrowUpRight, Scale } from "lucide-react";
 import { useCandidProfile } from "../hooks/useCandidProfile";
 import { useCandidMeasures } from "../hooks/useCandidMeasures";
 import { MeasureCard } from "./MeasureCard";
+import { CompareColumn } from "./CompareColumn";
+import { CompareExplanationCard } from "./CompareExplanationCard";
 import { getCategoryColor, prettifyTitle, zipToStateAbbr, stateDisplayName } from "../lib/candidUtils";
 import type { Measure } from "../types/ballot";
 
@@ -144,15 +146,92 @@ function EmptyState() {
   );
 }
 
+function CompareToggle({
+  compareZip,
+  onCompareZipChange,
+}: {
+  compareZip: string | null;
+  onCompareZipChange: (zip: string | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [input, setInput] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!/^\d{5}$/.test(input)) {
+      setError("Enter a valid 5-digit ZIP code.");
+      return;
+    }
+    setError(null);
+    onCompareZipChange(input);
+    setOpen(false);
+  }
+
+  if (compareZip) {
+    return (
+      <button
+        type="button"
+        onClick={() => onCompareZipChange(null)}
+        className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-slate-800 transition-colors"
+      >
+        <X size={12} /> Exit comparison
+      </button>
+    );
+  }
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-slate-800 transition-colors"
+      >
+        <Scale size={12} /> Compare with another ZIP
+      </button>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="inline-flex items-center gap-2">
+      <input
+        type="text"
+        inputMode="numeric"
+        pattern="\d{5}"
+        maxLength={5}
+        placeholder="94105"
+        autoFocus
+        value={input}
+        onChange={(e) => setInput(e.target.value)}
+        className="border border-slate-200 rounded-full px-3 py-1 text-xs w-24 focus:outline-none focus:ring-2 focus:ring-blue-200"
+      />
+      <button type="submit" className="px-3 py-1 rounded-full text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 transition-colors">
+        Compare
+      </button>
+      {error && <span className="text-[11px] text-rose-500">{error}</span>}
+    </form>
+  );
+}
+
 interface BallotPageProps {
   onNeedProfile: () => void;
   onViewFull: (measure: { measureId: string; title: string; text: string }) => void;
+  compareZip: string | null;
+  onCompareZipChange: (zip: string | null) => void;
 }
 
-export function BallotPage({ onNeedProfile, onViewFull }: BallotPageProps) {
+export function BallotPage({ onNeedProfile, onViewFull, compareZip, onCompareZipChange }: BallotPageProps) {
   const { profile, isLoading: profileLoading } = useCandidProfile();
-  const { measures, isLoading } = useCandidMeasures(profile);
+  const { measures, isLoading } = useCandidMeasures(profile?.zip_code ?? null, {
+    housingStatus: profile?.housing_status,
+    incomeBracket: profile?.household_income_bracket,
+  });
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedCompareMeasure, setSelectedCompareMeasure] = useState<{ id: string; title: string } | null>(null);
+
+  useEffect(() => {
+    setSelectedCompareMeasure(null);
+  }, [compareZip]);
 
   if (!profileLoading && profile === null) {
     onNeedProfile();
@@ -175,50 +254,106 @@ export function BallotPage({ onNeedProfile, onViewFull }: BallotPageProps) {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] -mx-10 px-10 py-8">
-      <div className="max-w-5xl mx-auto">
-        <div className="mb-6">
+      <div className={compareZip ? "max-w-6xl mx-auto" : "max-w-5xl mx-auto"}>
+        <div className="mb-6 flex items-center justify-between gap-4 flex-wrap">
           <span className="text-[10px] font-bold tracking-[0.2em] uppercase text-slate-400">Your personalized ballot</span>
+          {profile?.zip_code && <CompareToggle compareZip={compareZip} onCompareZipChange={onCompareZipChange} />}
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-6 items-start">
-          <motion.div
-            layout
-            transition={{ duration: 0.4, ease: EASE }}
-            className="w-full lg:flex-1 bg-white rounded-3xl overflow-hidden"
-            style={{ boxShadow: "0 12px 40px rgba(0,0,0,0.06), 0 2px 8px rgba(0,0,0,0.03)" }}
-          >
-            <BallotHeader zip={profile?.zip_code} />
-
-            <div className="divide-y divide-slate-50">
-              {isLoading
-                ? Array.from({ length: 4 }).map((_, i) => <SkeletonRow key={i} index={i} />)
-                : sorted.length === 0
-                  ? <EmptyState />
-                  : sorted.map((m, i) => (
-                      <MeasureCard
-                        key={m.measure_id}
-                        index={i}
-                        maxImpact={maxImpact}
-                        selected={selectedId === m.measure_id}
-                        onSelect={() => handleSelect(m.measure_id)}
-                        measureId={m.measure_id}
-                        title={m.title}
-                        summary={m.summary}
-                        category={m.category}
-                        estimatedImpact={m.personal_annual_usd}
-                      />
-                    ))}
+        {compareZip && profile?.zip_code ? (
+          <div className="flex flex-col gap-6">
+            <div className="flex flex-col lg:flex-row gap-6 items-start">
+              <CompareColumn
+                zip={profile.zip_code}
+                label="Your ZIP"
+                housingStatus={profile.housing_status}
+                incomeBracket={profile.household_income_bracket}
+                selectedMeasureId={selectedCompareMeasure?.id ?? null}
+                onSelectMeasure={(id, title) => setSelectedCompareMeasure({ id, title })}
+              />
+              <CompareColumn
+                zip={compareZip}
+                label="Comparison ZIP"
+                housingStatus={profile.housing_status}
+                incomeBracket={profile.household_income_bracket}
+                selectedMeasureId={selectedCompareMeasure?.id ?? null}
+                onSelectMeasure={(id, title) => setSelectedCompareMeasure({ id, title })}
+              />
             </div>
-          </motion.div>
 
-          <AnimatePresence mode="wait">
-            {selected && (
-              <div className="w-full lg:w-80 xl:w-96 lg:flex-shrink-0 lg:sticky lg:top-20">
-                <AnnotationPanel measure={selected} onClose={() => setSelectedId(null)} onViewFull={() => handleViewFull(selected)} />
+            {selectedCompareMeasure && (
+              <div className="bg-white rounded-3xl p-6" style={{ boxShadow: "0 12px 40px rgba(0,0,0,0.06), 0 2px 8px rgba(0,0,0,0.03)" }}>
+                <div className="flex items-start justify-between gap-4 mb-4">
+                  <h3 className="text-base font-bold text-slate-900" style={{ fontFamily: "var(--font-serif, Georgia, serif)" }}>
+                    {prettifyTitle(selectedCompareMeasure.title, selectedCompareMeasure.id)}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCompareMeasure(null)}
+                    className="text-slate-300 hover:text-slate-500 transition-colors flex-shrink-0"
+                    aria-label="Close comparison detail"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+                <div className="flex flex-col lg:flex-row gap-4 items-start">
+                  <CompareExplanationCard
+                    measureId={selectedCompareMeasure.id}
+                    zip={profile.zip_code}
+                    label="Your ZIP"
+                    profile={profile}
+                  />
+                  <CompareExplanationCard
+                    measureId={selectedCompareMeasure.id}
+                    zip={compareZip}
+                    label="Comparison ZIP"
+                    profile={profile}
+                  />
+                </div>
               </div>
             )}
-          </AnimatePresence>
-        </div>
+          </div>
+        ) : (
+          <div className="flex flex-col lg:flex-row gap-6 items-start">
+            <motion.div
+              layout
+              transition={{ duration: 0.4, ease: EASE }}
+              className="w-full lg:flex-1 bg-white rounded-3xl overflow-hidden"
+              style={{ boxShadow: "0 12px 40px rgba(0,0,0,0.06), 0 2px 8px rgba(0,0,0,0.03)" }}
+            >
+              <BallotHeader zip={profile?.zip_code} />
+
+              <div className="divide-y divide-slate-50">
+                {isLoading
+                  ? Array.from({ length: 4 }).map((_, i) => <SkeletonRow key={i} index={i} />)
+                  : sorted.length === 0
+                    ? <EmptyState />
+                    : sorted.map((m, i) => (
+                        <MeasureCard
+                          key={m.measure_id}
+                          index={i}
+                          maxImpact={maxImpact}
+                          selected={selectedId === m.measure_id}
+                          onSelect={() => handleSelect(m.measure_id)}
+                          measureId={m.measure_id}
+                          title={m.title}
+                          summary={m.summary}
+                          category={m.category}
+                          estimatedImpact={m.personal_annual_usd}
+                        />
+                      ))}
+              </div>
+            </motion.div>
+
+            <AnimatePresence mode="wait">
+              {selected && (
+                <div className="w-full lg:w-80 xl:w-96 lg:flex-shrink-0 lg:sticky lg:top-20">
+                  <AnnotationPanel measure={selected} onClose={() => setSelectedId(null)} onViewFull={() => handleViewFull(selected)} />
+                </div>
+              )}
+            </AnimatePresence>
+          </div>
+        )}
       </div>
     </div>
   );

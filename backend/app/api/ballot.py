@@ -78,10 +78,37 @@ async def list_topics() -> list[Topic]:
     return TOPICS
 
 
+def _measure_impact(
+    category: str,
+    measure_id: str,
+    measure_text: str,
+    state: str,
+    housing_status: str | None,
+    household_income_bracket: str | None,
+) -> float:
+    """Personal $/yr impact for a measure's category in a given state.
+
+    Falls back to the flat CATEGORY_IMPACT lookup (state-invariant) when no
+    voter demographics are supplied — otherwise reuses the same state-aware
+    budget model /explain uses, so the ZIP a measure is listed under actually
+    changes the number shown, not just its explanation.
+    """
+    if not housing_status or not household_income_bracket:
+        return CATEGORY_IMPACT.get(category, 0.0)
+    shifts = predict_budget_shifts(measure_id, state=state, measure_text=measure_text)
+    shift = next((s for s in shifts if s.category == category), None)
+    if shift is None:
+        return CATEGORY_IMPACT.get(category, 0.0)
+    base_usd = (shift.delta_usd / (shift.delta_pct / 100)) if shift.delta_pct else 0.0
+    return personalize_shift(shift.delta_pct, base_usd, category, housing_status, household_income_bracket)
+
+
 @router.get("/measures", response_model=list[Measure])
 async def list_measures(
     zip: str = Query(default="94601"),
     topic: str | None = Query(default=None),
+    housing_status: str | None = Query(default=None),
+    household_income_bracket: str | None = Query(default=None),
     session: Session = Depends(get_session),
     settings: Settings = Depends(get_settings),
 ) -> list[Measure]:
@@ -97,9 +124,17 @@ async def list_measures(
     rows = session.exec(stmt.limit(50)).all()
 
     if not rows:
-        if topic:
-            return [m for m in SAMPLE_MEASURES if m.category == topic]
-        return SAMPLE_MEASURES
+        base = [m for m in SAMPLE_MEASURES if m.category == topic] if topic else SAMPLE_MEASURES
+        return [
+            m.model_copy(
+                update={
+                    "personal_annual_usd": _measure_impact(
+                        m.category, m.measure_id, m.summary, state, housing_status, household_income_bracket
+                    )
+                }
+            )
+            for m in base
+        ]
 
     return [
         Measure(
@@ -107,7 +142,9 @@ async def list_measures(
             title=row.title,
             summary=row.summary,
             category=row.category,
-            personal_annual_usd=CATEGORY_IMPACT.get(row.category, 0.0),
+            personal_annual_usd=_measure_impact(
+                row.category, row.id, row.full_text, state, housing_status, household_income_bracket
+            ),
         )
         for row in rows
     ]
@@ -137,7 +174,14 @@ async def explain_measure(
             state="CA",
         )
 
-    cache_key = f"ballot-explain:{req.measure_id}:{profile.id}:{req.voter_context.housing_status}"
+    impact_state = row.state
+    if req.zip:
+        try:
+            impact_state = (await get_district_for_zip(req.zip, session, settings)).state_abbr
+        except ZipCentroidNotFoundError:
+            pass
+
+    cache_key = f"ballot-explain:{req.measure_id}:{profile.id}:{req.voter_context.housing_status}:{impact_state}"
     cached = get_cache(cache_key)
     if cached:
         return ExplainResponse.model_validate_json(cached)
@@ -149,7 +193,7 @@ async def explain_measure(
             {"chunk_id": "measure-text", "chunk_text": row.full_text[:2000], "source_url": row.source_url, "relevance_score": 1.0}
         ]
 
-    city_shifts = predict_budget_shifts(req.measure_id, state=row.state, measure_text=row.full_text)
+    city_shifts = predict_budget_shifts(req.measure_id, state=impact_state, measure_text=row.full_text)
     budget_shifts = [
         s.model_copy(
             update={

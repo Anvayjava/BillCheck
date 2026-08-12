@@ -15,6 +15,10 @@ class ExplainRequest(BaseModel):
     measure_id: str
     profile_id: str
     voter_context: VoterContext = VoterContext()
+    # Optional override — when set, personalizes budget impact for this ZIP's
+    # state instead of the measure's own state. Used by Comparison Mode to
+    # show the same measure's impact from two different locations.
+    zip: str | None = None
 
 
 class Citation(BaseModel):
