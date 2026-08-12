@@ -1,6 +1,5 @@
-import { lazy, Suspense, useEffect, useState } from "react";
-import { BILLS_PAGE_SIZE, fetchBills, fetchTopics } from "../api/bills";
-import { fetchDistrict } from "../api/district";
+import { useEffect, useState } from "react";
+import { fetchTopics } from "../api/bills";
 import { ApiError } from "../api/http";
 import {
   clearStoredProfileId,
@@ -10,8 +9,6 @@ import {
   storeProfileId,
   updateProfile,
 } from "../api/userProfile";
-import type { Bill } from "../types/bill";
-import type { DistrictResult } from "../types/district";
 import {
   AGE_BRACKET_LABELS,
   COMMUTE_METHOD_LABELS,
@@ -23,16 +20,6 @@ import {
   type HouseholdIncomeBracket,
   type UserProfileWrite,
 } from "../types/userProfile";
-import { billCallNumber } from "../utils/billLabel";
-import { hueForTopic } from "../utils/tagHue";
-import { BillSummaryPanel } from "./BillSummaryPanel";
-import { HouseholdImpactPanel } from "./HouseholdImpactPanel";
-
-// MapLibre GL (~1MB) is only needed if this profile cares about Health —
-// code-split so it's not pulled into every ballot page load.
-const FacilitiesMapView = lazy(() =>
-  import("./FacilitiesMapView").then((m) => ({ default: m.FacilitiesMapView })),
-);
 
 const EMPTY_FORM: UserProfileWrite = {
   zip_code: "",
@@ -49,76 +36,20 @@ const STEPS = ["about", "zip", "housing", "commute", "children", "age", "income"
 type StepKey = (typeof STEPS)[number];
 
 type LoadState = "loading" | "ready";
-type Mode = "wizard" | "review";
 type SaveState = "idle" | "saving" | "error";
-type DistrictState = "idle" | "loading" | "ready" | "error";
-type BallotBillsState = "idle" | "loading" | "ready" | "error";
 
-export function ProfileForm() {
+interface ProfileFormProps {
+  onComplete?: () => void;
+}
+
+export function ProfileForm({ onComplete }: ProfileFormProps) {
   const [loadState, setLoadState] = useState<LoadState>("loading");
-  const [mode, setMode] = useState<Mode>("wizard");
   const [stepIndex, setStepIndex] = useState(0);
   const [profileId, setProfileId] = useState<string | null>(null);
   const [form, setForm] = useState<UserProfileWrite>(EMPTY_FORM);
   const [topics, setTopics] = useState<string[]>([]);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [districtState, setDistrictState] = useState<DistrictState>("idle");
-  const [district, setDistrict] = useState<DistrictResult | null>(null);
-  const [districtError, setDistrictError] = useState<string | null>(null);
-  const [ballotBills, setBallotBills] = useState<Bill[]>([]);
-  const [ballotBillsState, setBallotBillsState] = useState<BallotBillsState>("idle");
-  const [votedBillIds, setVotedBillIds] = useState<Set<string>>(new Set());
-
-  function toggleVote(billId: string) {
-    setVotedBillIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(billId)) {
-        next.delete(billId);
-      } else {
-        next.add(billId);
-      }
-      return next;
-    });
-  }
-
-  useEffect(() => {
-    if (mode !== "review" || districtState !== "ready" || !district) return;
-
-    let cancelled = false;
-    setBallotBillsState("loading");
-
-    fetchBills(
-      { state: district.state_abbr, district: Number(district.district_number) },
-      { limit: BILLS_PAGE_SIZE },
-    )
-      .then((bills) => {
-        if (cancelled) return;
-        setBallotBills(bills);
-        setBallotBillsState("ready");
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setBallotBillsState("error");
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [mode, districtState, district]);
-
-  async function resolveDistrict(zipCode: string) {
-    setDistrictState("loading");
-    setDistrictError(null);
-    try {
-      const result = await fetchDistrict(zipCode);
-      setDistrict(result);
-      setDistrictState("ready");
-    } catch (error: unknown) {
-      setDistrictError(error instanceof ApiError ? error.message : "Unexpected error");
-      setDistrictState("error");
-    }
-  }
 
   useEffect(() => {
     let cancelled = false;
@@ -144,8 +75,6 @@ export function ProfileForm() {
             topic_interests: profile.topic_interests,
             about_me: profile.about_me,
           });
-          setMode("review");
-          void resolveDistrict(profile.zip_code);
         } catch {
           // Stale/invalid id (e.g. the backend DB was reset) — start fresh.
           clearStoredProfileId();
@@ -182,11 +111,6 @@ export function ProfileForm() {
     }));
   }
 
-  function startEditing() {
-    setMode("wizard");
-    setStepIndex(0);
-  }
-
   async function handleFinish() {
     setSaveState("saving");
     setErrorMessage(null);
@@ -195,8 +119,7 @@ export function ProfileForm() {
       storeProfileId(saved.id);
       setProfileId(saved.id);
       setSaveState("idle");
-      setMode("review");
-      void resolveDistrict(saved.zip_code);
+      onComplete?.();
     } catch (error: unknown) {
       setErrorMessage(error instanceof ApiError ? error.message : "Unexpected error");
       setSaveState("error");
@@ -209,185 +132,6 @@ export function ProfileForm() {
         <span className="bill-browser__spinner" aria-hidden="true" />
         Loading your ballot…
       </div>
-    );
-  }
-
-  if (mode === "review") {
-    return (
-      <>
-        <div className="profile-page">
-          <div className="profile-review">
-            <div className="profile-review__header">
-              <h2>Your ballot</h2>
-              <button type="button" className="bill-summary__toggle" onClick={startEditing}>
-                Edit
-              </button>
-            </div>
-
-            <dl className="profile-review__list">
-              {form.about_me && (
-                <div className="profile-review__row profile-review__row--stacked">
-                  <dt>About you</dt>
-                  <dd>{form.about_me}</dd>
-                </div>
-              )}
-              <div className="profile-review__row">
-                <dt>ZIP code</dt>
-                <dd>{form.zip_code}</dd>
-              </div>
-              <div className="profile-review__row">
-                <dt>Housing</dt>
-                <dd>{HOUSING_STATUS_LABELS[form.housing_status]}</dd>
-              </div>
-              <div className="profile-review__row">
-                <dt>Commute</dt>
-                <dd>{COMMUTE_METHOD_LABELS[form.commute_method]}</dd>
-              </div>
-              <div className="profile-review__row">
-                <dt>Children</dt>
-                <dd>{form.has_children ? "Yes" : "No"}</dd>
-              </div>
-              <div className="profile-review__row">
-                <dt>Age</dt>
-                <dd>{AGE_BRACKET_LABELS[form.age_bracket]}</dd>
-              </div>
-              <div className="profile-review__row">
-                <dt>Household income</dt>
-                <dd>{HOUSEHOLD_INCOME_BRACKET_LABELS[form.household_income_bracket]}</dd>
-              </div>
-              <div className="profile-review__row">
-                <dt>Topics you care about</dt>
-                <dd>
-                  {form.topic_interests.length > 0
-                    ? form.topic_interests.join(", ")
-                    : "None selected"}
-                </dd>
-              </div>
-            </dl>
-          </div>
-
-          <aside className="profile-aside">
-            <div className="profile-aside__card profile-aside__card--district">
-              <h2>Your representation</h2>
-
-              {districtState === "loading" && (
-                <p className="profile-aside__hint">
-                  <span className="bill-browser__spinner" aria-hidden="true" />
-                  Looking up your district…
-                </p>
-              )}
-
-              {districtState === "error" && districtError && (
-                <p className="profile-aside__hint profile-aside__hint--error">
-                  Couldn't resolve your district: {districtError}
-                </p>
-              )}
-
-              {districtState === "ready" && district && (
-                <p className="profile-aside__district-label">
-                  {district.state_name}
-                  {district.district_number === "00"
-                    ? " — at-large district"
-                    : ` — ${district.district_label}`}
-                </p>
-              )}
-            </div>
-          </aside>
-        </div>
-
-        {form.topic_interests.includes("Health") && (
-          <section className="health-map-section">
-            <h2 className="ballot-impact__title">Healthcare near you</h2>
-            <p className="ballot-impact__subtitle">
-              You said health care is something you care about — here's what's actually nearby.
-            </p>
-            <Suspense fallback={<div className="bill-browser__panel">Loading map…</div>}>
-              <FacilitiesMapView zipCode={form.zip_code} topics={["healthcare"]} />
-            </Suspense>
-          </section>
-        )}
-
-        {districtState === "ready" && district && (
-          <section className="ballot-impact">
-            <h2 className="ballot-impact__title">
-              If these bills become law, here's what they could mean for your salary and finances
-            </h2>
-            <p className="ballot-impact__subtitle">
-              Every bill from your delegation — {district.state_name}
-              {district.district_number === "00" ? "" : `, ${district.district_label}`} — checked
-              against your ballot profile.
-            </p>
-
-            {ballotBillsState === "loading" && (
-              <p className="bill-browser__panel">
-                <span className="bill-browser__spinner" aria-hidden="true" />
-                Loading bills from your delegation…
-              </p>
-            )}
-
-            {ballotBillsState === "error" && (
-              <p className="bill-browser__panel bill-browser__panel--error">
-                Couldn't load bills for your delegation.
-              </p>
-            )}
-
-            {ballotBillsState === "ready" && ballotBills.length === 0 && (
-              <p className="bill-browser__panel">No synced bills from your delegation yet.</p>
-            )}
-
-            {ballotBillsState === "ready" && ballotBills.length > 0 && (
-              <div className="ballot-impact__list">
-                {ballotBills.map((bill) => {
-                  const voted = votedBillIds.has(bill.id);
-                  return (
-                    <article key={bill.id} className="ballot-impact__item">
-                      <div className="ballot-impact__item-top">
-                        <span className="bill-card__call-number">{billCallNumber(bill)}</span>
-                        {bill.policy_area && (
-                          <span className={`tag tag-hue-${hueForTopic(bill.policy_area)}`}>
-                            {bill.policy_area}
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="ballot-impact__item-title">{bill.title}</h3>
-
-                      <button
-                        type="button"
-                        className={`ballot-impact__vote ${voted ? "ballot-impact__vote--active" : ""}`}
-                        onClick={() => toggleVote(bill.id)}
-                        aria-expanded={voted}
-                      >
-                        {voted ? "✓ Voted — hide details" : "Vote on this bill"}
-                      </button>
-
-                      {voted && (
-                        <div className="ballot-impact__item-detail">
-                          {bill.sponsor_name && (
-                            <p className="ballot-impact__item-sponsor">
-                              Sponsor: {bill.sponsor_name}
-                              {bill.sponsor_state ? ` · ${bill.sponsor_state}` : ""}
-                            </p>
-                          )}
-                          <BillSummaryPanel bill={bill} />
-                          <a
-                            className="bill-card__link"
-                            href={bill.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            View on congress.gov <span aria-hidden="true">→</span>
-                          </a>
-                          <HouseholdImpactPanel bill={bill} />
-                        </div>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        )}
-      </>
     );
   }
 

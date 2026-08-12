@@ -10,20 +10,13 @@ import { getStoredProfileId } from "./api/userProfile";
 // healthcare section — code-split so everyone else's initial load skips it.
 const MapsPage = lazy(() => import("./components/MapsPage").then((m) => ({ default: m.MapsPage })));
 
-// Tailwind/shadcn + Recharts are only needed on the Ballot Measures tab —
-// code-split so everyone else's initial load skips them.
-const BallotMeasuresPage = lazy(() =>
-  import("./components/BallotMeasuresPage").then((m) => ({ default: m.BallotMeasuresPage })),
-);
-const BallotMeasureDetail = lazy(() =>
-  import("./components/BallotMeasureDetail").then((m) => ({ default: m.BallotMeasureDetail })),
-);
+// framer-motion is only needed on the Ballot Measures tab — code-split so
+// everyone else's initial load skips it.
+const BallotPage = lazy(() => import("./components/BallotPage").then((m) => ({ default: m.BallotPage })));
+const MeasurePage = lazy(() => import("./components/MeasurePage").then((m) => ({ default: m.MeasurePage })));
 
-// framer-motion + recharts + swr are only needed on these three tabs —
+// framer-motion + recharts + swr are only needed on these tabs —
 // code-split so everyone else's initial load skips them.
-const BudgetVisualizer = lazy(() =>
-  import("./components/BudgetVisualizer").then((m) => ({ default: m.BudgetVisualizer })),
-);
 const RacesPage = lazy(() => import("./components/RacesPage").then((m) => ({ default: m.RacesPage })));
 const ImpactSimulator = lazy(() =>
   import("./components/ImpactSimulator").then((m) => ({ default: m.ImpactSimulator })),
@@ -46,26 +39,29 @@ function App() {
       />
 
       <main>
-        {tab === "landing" && <LandingPage onSetUpProfile={() => setTab("profile")} />}
-        {tab === "representatives" && <RepresentativesPage />}
+        {tab === "landing" && (
+          <LandingPage onSetUpProfile={() => setTab(hasStoredProfile ? "ballot" : "profile")} />
+        )}
+        {tab === "representatives" && <RepresentativesPage onNeedProfile={() => setTab("profile")} />}
         {tab === "maps" && (
           <Suspense fallback={<div className="bill-browser__panel">Loading map…</div>}>
-            <MapsPage />
+            <MapsPage
+              onNeedProfile={() => setTab("profile")}
+              onViewMeasure={(m) => {
+                setSelectedMeasureId(m.measureId);
+                setTab("ballot");
+              }}
+            />
           </Suspense>
         )}
-        {tab === "profile" && <ProfileForm />}
+        {tab === "profile" && <ProfileForm onComplete={() => setTab("ballot")} />}
         {tab === "ballot" && (
           <Suspense fallback={<div className="bill-browser__panel">Loading ballot measures…</div>}>
             {selectedMeasureId ? (
-              <BallotMeasureDetail measureId={selectedMeasureId} onBack={() => setSelectedMeasureId(null)} />
+              <MeasurePage measureId={selectedMeasureId} onBack={() => setSelectedMeasureId(null)} />
             ) : (
-              <BallotMeasuresPage onSelectMeasure={setSelectedMeasureId} />
+              <BallotPage onNeedProfile={() => setTab("profile")} onViewFull={(m) => setSelectedMeasureId(m.measureId)} />
             )}
-          </Suspense>
-        )}
-        {tab === "spending" && (
-          <Suspense fallback={<div className="bill-browser__panel">Loading spending data…</div>}>
-            <BudgetVisualizer />
           </Suspense>
         )}
         {tab === "races" && (

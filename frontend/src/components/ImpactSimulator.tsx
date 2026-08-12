@@ -1,7 +1,8 @@
 import { useState, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useCandidProfile } from "../hooks/useCandidProfile";
-import { API_BASE_URL } from "../api/http";
+import { useCandidRaces, type RaceCandidate } from "../hooks/useCandidRaces";
+import { fetchDistrict } from "../api/district";
 
 const TOTAL = 1050;
 const MIN   = 10;
@@ -12,15 +13,7 @@ interface Cat {
   id: string; label: string; color: string; tint: string; glow: string; critical: number; baseConf: number;
 }
 
-interface Candidate {
-  name: string; party: string; photo_url: string; bio: string;
-  top_priorities: string[];
-  budget_stance: Record<string, number>;
-}
-
-interface Race {
-  race_id: string; position: string; candidates: Candidate[];
-}
+type Candidate = RaceCandidate;
 
 function IconShield({ color }: { color: string }) {
   return <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke={color} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M8 1.5L2.5 4v4c0 2.8 2.3 5.1 5.5 6 3.2-.9 5.5-3.2 5.5-6V4L8 1.5z" /></svg>;
@@ -175,25 +168,37 @@ export function ImpactSimulator() {
   const [feed, setFeed]               = useState<FeedItem[]>([]);
   const [activeIdx, setActiveIdx]     = useState<number | null>(null);
   const [expandedCat, setExpandedCat] = useState<string | null>(null);
-  const [races, setRaces]             = useState<Race[]>([]);
   const [selectedCand, setSelectedCand] = useState<Candidate | null>(null);
-  const [loadingRaces, setLoadingRaces] = useState(true);
+  const [stateName, setStateName]     = useState<string | null>(null);
+
+  const { races, isLoading: loadingRaces } = useCandidRaces(profile);
 
   const persona: Persona =
     profile?.housing_status === "owner" ? "owner" :
     profile?.housing_status === "other" ? "student" : "renter";
 
-  const userState = profile?.zip_code ? "California" : "your state";
+  const userState = stateName ?? "your state";
 
   useEffect(() => { injectStyles(); }, []);
 
-  // Fetch real candidates
+  // Resolve the user's actual state from their ballot ZIP code
   useEffect(() => {
-    fetch(`${API_BASE_URL}/api/races`)
-      .then((r) => r.json())
-      .then((data: Race[]) => { setRaces(data); setLoadingRaces(false); })
-      .catch(() => setLoadingRaces(false));
-  }, []);
+    if (!profile?.zip_code) {
+      setStateName(null);
+      return;
+    }
+    let cancelled = false;
+    fetchDistrict(profile.zip_code)
+      .then((district) => {
+        if (!cancelled) setStateName(district.state_name);
+      })
+      .catch(() => {
+        if (!cancelled) setStateName(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile?.zip_code]);
 
   // Apply candidate budget stance to sliders
   const applyCandidateStance = useCallback((cand: Candidate) => {

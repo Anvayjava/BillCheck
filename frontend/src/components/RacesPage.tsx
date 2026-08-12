@@ -588,14 +588,14 @@ interface RacesPageProps {
 }
 
 export function RacesPage({ onNeedProfile }: RacesPageProps) {
-  const { profile } = useCandidProfile();
+  const { profile, isLoading: profileLoading } = useCandidProfile();
   const { races, isLoading, error } = useCandidRaces(profile);
 
   useEffect(() => {
-    if (!profile) {
+    if (!profileLoading && !profile) {
       onNeedProfile();
     }
-  }, [profile, onNeedProfile]);
+  }, [profile, profileLoading, onNeedProfile]);
 
   const order = ["Federal", "country", "State", "administrativeArea1", "County", "administrativeArea2", "City", "locality"];
   const groups: Record<string, Race[]> = {};

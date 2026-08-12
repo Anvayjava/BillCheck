@@ -17,6 +17,20 @@ export default {
         ring: "hsl(var(--ballot-ring))",
       },
       borderRadius: { lg: "0.75rem", md: "0.5rem", sm: "0.375rem" },
+      keyframes: {
+        ticker: {
+          "0%": { transform: "translateX(0)" },
+          "100%": { transform: "translateX(-50%)" },
+        },
+        "fade-up": {
+          "0%": { opacity: "0", transform: "translateY(24px)" },
+          "100%": { opacity: "1", transform: "translateY(0)" },
+        },
+      },
+      animation: {
+        ticker: "ticker 28s linear infinite",
+        "fade-up": "fade-up 0.7s ease forwards",
+      },
     },
   },
   plugins: [],

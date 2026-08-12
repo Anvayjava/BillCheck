@@ -40,7 +40,37 @@ SAMPLE_MEASURES = [
         category="transportation",
         personal_annual_usd=CATEGORY_IMPACT["transportation"],
     ),
+    Measure(
+        measure_id="hr-safety-2025",
+        title="Community Public Safety Investment Act",
+        summary="Funds additional first-responder staffing, updated equipment, and community policing programs across the state.",
+        category="public_safety",
+        personal_annual_usd=CATEGORY_IMPACT["public_safety"],
+    ),
+    Measure(
+        measure_id="hr-env-2025",
+        title="Green Spaces & Clean Energy Act",
+        summary="Directs funding toward park restoration, urban tree canopy expansion, and renewable energy infrastructure.",
+        category="environment",
+        personal_annual_usd=CATEGORY_IMPACT["environment"],
+    ),
+    Measure(
+        measure_id="hr-health-2025",
+        title="Community Healthcare Access Act",
+        summary="Expands funding for community clinics and hospitals to reduce wait times and increase availability of care.",
+        category="healthcare",
+        personal_annual_usd=CATEGORY_IMPACT["healthcare"],
+    ),
+    Measure(
+        measure_id="hr-jobs-2025",
+        title="Small Business & Jobs Growth Act",
+        summary="Provides grants and tax incentives to small businesses to spur local hiring and economic growth.",
+        category="economy",
+        personal_annual_usd=CATEGORY_IMPACT["economy"],
+    ),
 ]
+
+SAMPLE_MEASURES_BY_ID: dict[str, Measure] = {m.measure_id: m for m in SAMPLE_MEASURES}
 
 
 @router.get("/topics", response_model=list[Topic])
@@ -95,7 +125,17 @@ async def explain_measure(
 
     row = session.get(BallotMeasure, req.measure_id)
     if row is None:
-        raise HTTPException(status_code=404, detail=f"No ballot measure found with id {req.measure_id!r}")
+        sample = SAMPLE_MEASURES_BY_ID.get(req.measure_id)
+        if sample is None:
+            raise HTTPException(status_code=404, detail=f"No ballot measure found with id {req.measure_id!r}")
+        row = BallotMeasure(
+            id=sample.measure_id,
+            title=sample.title,
+            summary=sample.summary,
+            full_text=sample.summary,
+            category=sample.category,
+            state="CA",
+        )
 
     cache_key = f"ballot-explain:{req.measure_id}:{profile.id}:{req.voter_context.housing_status}"
     cached = get_cache(cache_key)

@@ -4,14 +4,19 @@ import type { UserProfile } from "../types/userProfile";
 
 export function useCandidProfile() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [isLoading, setIsLoading] = useState(() => getStoredProfileId() !== null);
 
   useEffect(() => {
     const id = getStoredProfileId();
-    if (!id) return;
+    if (!id) {
+      setIsLoading(false);
+      return;
+    }
     fetchProfile(id)
       .then(setProfile)
-      .catch(() => setProfile(null));
+      .catch(() => setProfile(null))
+      .finally(() => setIsLoading(false));
   }, []);
 
-  return { profile };
+  return { profile, isLoading };
 }

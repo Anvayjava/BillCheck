@@ -1,8 +1,16 @@
+import asyncio
 from typing import Any
 
 import httpx
 
 from app.core.config import Settings
+
+# congress.gov occasionally times out or 5xx's on an otherwise-valid request,
+# especially under the sustained request volume a bulk sync generates.
+# Retrying a handful of times with backoff avoids losing a whole sync run to
+# one transient hiccup.
+_MAX_RETRIES = 3
+_RETRY_BACKOFF_SECONDS = 2.0
 
 
 class CongressAPIError(RuntimeError):
@@ -45,14 +53,36 @@ class CongressGovClient:
 
     async def _get(self, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         query = {"api_key": self._api_key, "format": "json", **(params or {})}
-        response = await self._client.get(path, params=query)
-        if response.status_code == 401 or response.status_code == 403:
-            raise CongressAPIError(
-                f"congress.gov API rejected the request ({response.status_code}). "
-                "Check that CONGRESS_API_KEY is valid."
-            )
-        response.raise_for_status()
-        return response.json()
+
+        last_error: Exception | None = None
+        for attempt in range(_MAX_RETRIES + 1):
+            try:
+                response = await self._client.get(path, params=query)
+            except httpx.TransportError as exc:
+                last_error = exc
+            else:
+                if response.status_code in (401, 403):
+                    raise CongressAPIError(
+                        f"congress.gov API rejected the request ({response.status_code}). "
+                        "Check that CONGRESS_API_KEY is valid."
+                    )
+                if response.status_code == 429 or response.status_code >= 500:
+                    last_error = httpx.HTTPStatusError(
+                        f"congress.gov returned {response.status_code}",
+                        request=response.request,
+                        response=response,
+                    )
+                else:
+                    response.raise_for_status()
+                    return response.json()
+
+            if attempt < _MAX_RETRIES:
+                await asyncio.sleep(_RETRY_BACKOFF_SECONDS * (2**attempt))
+
+        raise CongressAPIError(
+            f"congress.gov API request to {path} failed after {_MAX_RETRIES + 1} attempts: "
+            f"{last_error}"
+        ) from last_error
 
     async def list_bills(
         self,

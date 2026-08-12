@@ -1959,14 +1959,3 @@ main {
   cursor: pointer;
 }
 
-/* Darken the liberty basemap toward a night-city mood, without touching
-   marker dots (which live outside the canvas element). */
-.map3d__container .maplibregl-canvas {
-  filter: brightness(0.75) contrast(1.08) saturate(0.85);
-}
-
-/* Darken the liberty basemap toward a night-city mood, without touching
-   marker dots (which live outside the canvas element). */
-.map3d__container .maplibregl-canvas {
-  filter: brightness(0.75) contrast(1.08) saturate(0.85);
-}

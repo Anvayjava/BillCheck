@@ -7,7 +7,6 @@ export type CandidTab =
   | "maps"
   | "simulate"
   | "races"
-  | "spending"
   | "representatives";
 
 interface NavHeaderProps {
@@ -45,7 +44,6 @@ export function NavHeader({ activeTab, onNavigate, zipCode, onChangeProfile }: N
     { tab: "maps", label: "Map" },
     { tab: "simulate", label: "Simulate" },
     { tab: "races", label: "Races" },
-    { tab: "spending", label: "Spending" },
   ];
 
   return (
