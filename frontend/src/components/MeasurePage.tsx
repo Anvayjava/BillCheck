@@ -169,9 +169,10 @@ function ConfidenceSeal({ score, catColor }: { score: number; catColor: string }
 interface MeasurePageProps {
   measureId: string;
   onBack: () => void;
+  backLabel?: string;
 }
 
-export function MeasurePage({ measureId, onBack }: MeasurePageProps) {
+export function MeasurePage({ measureId, onBack, backLabel = "Back to ballot" }: MeasurePageProps) {
   const { profile } = useCandidProfile();
   const { data, isLoading, error } = useCandidExplanation(measureId, profile);
 
@@ -212,7 +213,7 @@ export function MeasurePage({ measureId, onBack }: MeasurePageProps) {
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
             </svg>
-            Back to ballot
+            {backLabel}
           </motion.button>
 
           {profile?.zip_code && (

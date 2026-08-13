@@ -27,6 +27,7 @@ type Tab = CandidTab;
 function App() {
   const [tab, setTab] = useState<Tab>("landing");
   const [selectedMeasureId, setSelectedMeasureId] = useState<string | null>(null);
+  const [measureReturnTab, setMeasureReturnTab] = useState<Tab>("ballot");
   const [compareZip, setCompareZip] = useState<string | null>(null);
   const [hasStoredProfile] = useState<boolean>(() => getStoredProfileId() !== null);
 
@@ -49,6 +50,7 @@ function App() {
             <MapsPage
               onNeedProfile={() => setTab("profile")}
               onViewMeasure={(m) => {
+                setMeasureReturnTab("maps");
                 setSelectedMeasureId(m.measureId);
                 setTab("ballot");
               }}
@@ -59,11 +61,21 @@ function App() {
         {tab === "ballot" && (
           <Suspense fallback={<div className="bill-browser__panel">Loading ballot measures…</div>}>
             {selectedMeasureId ? (
-              <MeasurePage measureId={selectedMeasureId} onBack={() => setSelectedMeasureId(null)} />
+              <MeasurePage
+                measureId={selectedMeasureId}
+                backLabel={measureReturnTab === "maps" ? "Back to map" : "Back to ballot"}
+                onBack={() => {
+                  setSelectedMeasureId(null);
+                  setTab(measureReturnTab);
+                }}
+              />
             ) : (
               <BallotPage
                 onNeedProfile={() => setTab("profile")}
-                onViewFull={(m) => setSelectedMeasureId(m.measureId)}
+                onViewFull={(m) => {
+                  setMeasureReturnTab("ballot");
+                  setSelectedMeasureId(m.measureId);
+                }}
                 compareZip={compareZip}
                 onCompareZipChange={setCompareZip}
               />
