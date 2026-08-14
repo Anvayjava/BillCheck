@@ -8,7 +8,7 @@
    (which doesn't exist outside Next.js). Defined at :root, not scoped to
    .ballot-scope, since ImpactSimulator mounts outside that scope. */
 :root {
-  --font-syne: "Syne", sans-serif;
+  --font-syne: "Oswald", sans-serif;
   --font-newsreader: "Newsreader", Georgia, serif;
 }
 
@@ -83,7 +83,7 @@
 }
 
 .ballot-scope h1, .ballot-scope h2, .ballot-scope h3 {
-  font-family: "Syne", var(--font-display), sans-serif;
+  font-family: var(--font-display), sans-serif;
 }
 
 .ballot-category-housing { --category-color: #8b7fd6; }
