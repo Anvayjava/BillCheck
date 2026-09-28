@@ -1223,96 +1223,77 @@ export default function CityMap({
     // Inject styles FIRST, before map init
     injectPillStyles();
 
-    mapboxgl.accessToken = import.meta.env.VITE_MAPBOX_TOKEN ?? '';
-
-    const map = new mapboxgl.Map({
-      container: containerRef.current,
-      style: 'mapbox://styles/mapbox/standard',
-      center: [-122, 37.55], // default; Effect B flies to real zip
-      zoom: 13,
-      pitch: 60,
-      bearing: -10,
-      antialias: true,
-    });
-
-    mapRef.current = map;
-    map.addControl(new mapboxgl.NavigationControl({ visualizePitch: true }), 'top-right');
-
-    map.on('style.load', () => {
-      map.setConfigProperty('basemap', 'lightPreset', 'dusk');
-      map.setConfigProperty('basemap', 'showPointOfInterestLabels', false);
-      map.setConfigProperty('basemap', 'show3dObjects', true);
-      map.setConfigProperty('basemap', 'showTransitLabels', false);
-    });
-
-    map.on('zoom', () => {
-      setMapZoom(map.getZoom());
-    });
-
-    map.on('load', () => {
-      mapLoadedRef.current = true;
-
-      // ── Clay/muted aesthetic ──
-      map.getStyle().layers.forEach((layer: any) => {
-        try {
-          if (layer.type === 'symbol') {
-            map.setLayoutProperty(layer.id, 'visibility', 'none');
-          }
-          if (
-            layer.type === 'line' &&
-            ((layer['source-layer'] ?? '').includes('road') ||
-              layer.id.includes('road') ||
-              layer.id.includes('tunnel') ||
-              layer.id.includes('bridge'))
-          ) {
-            map.setPaintProperty(layer.id, 'line-color', '#ede9e2');
-          }
-          if (
-            layer.type === 'fill' &&
-            ((layer['source-layer'] ?? '').includes('water') || layer.id.includes('water'))
-          ) {
-            map.setPaintProperty(layer.id, 'fill-color', '#c8e0f4');
-          }
-          if (
-            layer.type === 'fill' &&
-            (layer.id.includes('park') ||
-              layer.id.includes('grass') ||
-              layer.id.includes('green') ||
-              layer.id.includes('wood'))
-          ) {
-            map.setPaintProperty(layer.id, 'fill-color', '#d8e8c8');
-          }
-        } catch {}
+    let map: mapboxgl.Map | null = null;
+    try {
+      map = new mapboxgl.Map({
+        container: containerRef.current,
+        style: 'mapbox://styles/mapbox/standard',
+        center: [-122, 37.55], // default; Effect B flies to real zip
+        zoom: 13,
+        pitch: 60,
+        bearing: -10,
+        antialias: true,
       });
 
-      // ── DIAGNOSTIC: Verify marker CSS is working ──
-      console.log('[CityMap] Map loaded. Checking marker CSS...');
-      const testEl = document.createElement('div');
-      testEl.className = 'candid-pill-wrap';
-      testEl.innerHTML = '<div class="candid-pill">test</div>';
-      const testMarker = new mapboxgl.Marker({ element: testEl })
-        .setLngLat(map.getCenter())
-        .addTo(map);
+      mapRef.current = map;
+      map.addControl(new mapboxgl.NavigationControl({ visualizePitch: true }), 'top-right');
 
-      requestAnimationFrame(() => {
-        const markerDiv = testEl.closest('.mapboxgl-marker') as HTMLElement;
-        if (markerDiv) {
-          const computed = getComputedStyle(markerDiv);
-          console.log('[CityMap] .mapboxgl-marker position:', computed.position);
-          console.log('[CityMap] .mapboxgl-marker transform:', markerDiv.style.transform);
-          if (computed.position !== 'absolute') {
-            console.error('[CityMap] ❌ MARKER CSS NOT LOADED — position is:', computed.position);
-          } else {
-            console.log('[CityMap] ✅ Marker CSS is working correctly');
-          }
-        }
-        testMarker.remove();
+      map.on('style.load', () => {
+        map?.setConfigProperty('basemap', 'lightPreset', 'dusk');
+        map?.setConfigProperty('basemap', 'showPointOfInterestLabels', false);
+        map?.setConfigProperty('basemap', 'show3dObjects', true);
+        map?.setConfigProperty('basemap', 'showTransitLabels', false);
       });
-    });
+
+      map.on('zoom', () => {
+        if (map) setMapZoom(map.getZoom());
+      });
+
+      map.on('load', () => {
+        mapLoadedRef.current = true;
+
+        // ── Clay/muted aesthetic ──
+        map?.getStyle().layers.forEach((layer: any) => {
+          try {
+            if (layer.type === 'symbol') {
+              map?.setLayoutProperty(layer.id, 'visibility', 'none');
+            }
+            if (
+              layer.type === 'line' &&
+              ((layer['source-layer'] ?? '').includes('road') ||
+                layer.id.includes('road') ||
+                layer.id.includes('tunnel') ||
+                layer.id.includes('bridge'))
+            ) {
+              map?.setPaintProperty(layer.id, 'line-color', '#ede9e2');
+            }
+            if (
+              layer.type === 'fill' &&
+              ((layer['source-layer'] ?? '').includes('water') || layer.id.includes('water'))
+            ) {
+              map?.setPaintProperty(layer.id, 'fill-color', '#c8e0f4');
+            }
+            if (
+              layer.type === 'fill' &&
+              (layer.id.includes('park') ||
+                layer.id.includes('grass') ||
+                layer.id.includes('green') ||
+                layer.id.includes('wood'))
+            ) {
+              map?.setPaintProperty(layer.id, 'fill-color', '#d8e8c8');
+            }
+          } catch {}
+        });
+      });
+    } catch (err) {
+      console.warn('Mapbox initialization skipped:', err);
+    }
 
     return () => {
-      if (popupRef.current) popupRef.current.remove(); // ← NEW: cleanup popup on unmount
-      map.remove();
+      if (popupRef.current) popupRef.current.remove();
+      try {
+        map?.remove();
+      } catch {}
       mapRef.current = null;
       mapLoadedRef.current = false;
       markersRef.current = [];

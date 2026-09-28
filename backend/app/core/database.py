@@ -44,7 +44,7 @@ def _backfill_added_columns() -> None:
     with engine.connect() as conn:
         for table, column, ddl_type in _ADDED_COLUMNS:
             existing = {row[1] for row in conn.exec_driver_sql(f"PRAGMA table_info({table})")}
-            if column not in existing:
+            if existing and column not in existing:
                 conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {ddl_type}")
         conn.commit()
 
@@ -74,7 +74,19 @@ def _migrate_legacy_userprofile_table(engine_=engine) -> None:
             conn.commit()
 
 
+def _import_models() -> None:
+    # Ensure all SQLModel table models are registered before create_all
+    import app.schemas.ballot_measure  # noqa: F401
+    import app.schemas.bill  # noqa: F401
+    import app.schemas.bill_summary  # noqa: F401
+    import app.schemas.facility  # noqa: F401
+    import app.schemas.impact_estimate  # noqa: F401
+    import app.schemas.user_profile  # noqa: F401
+    import app.schemas.zip_centroid  # noqa: F401
+
+
 def init_db() -> None:
+    _import_models()
     _migrate_legacy_userprofile_table()
     SQLModel.metadata.create_all(engine)
     _backfill_added_columns()

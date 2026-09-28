@@ -152,10 +152,16 @@ def test_bill_summary_returns_422_for_resolution_with_no_sections(client, sessio
         )
     )
 
-    response = client.get("/api/bills/119-hjres-4/summary")
+    client.app.dependency_overrides[get_settings] = lambda: Settings(
+        congress_api_key="fake", groq_api_key="fake"
+    )
+    try:
+        response = client.get("/api/bills/119-hjres-4/summary")
 
-    assert response.status_code == 422
-    assert "no numbered sections" in response.json()["detail"]
+        assert response.status_code == 422
+        assert "no numbered sections" in response.json()["detail"]
+    finally:
+        client.app.dependency_overrides.pop(get_settings, None)
 
 
 def test_bill_impact_returns_404_for_unknown_bill(client):
